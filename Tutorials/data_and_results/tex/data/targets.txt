@@ -1,0 +1,4 @@
+# OB targets (only the first column is read)
+HD_91316    B1Iab
+HD_37042    B0.5V
+HD_149757   O9.2IVnn

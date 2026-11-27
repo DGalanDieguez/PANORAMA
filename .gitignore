@@ -29,11 +29,11 @@ SPAMMS_env/
 
 
 # =============================================================================
-# Demos
+# Tutorials
 # =============================================================================
-# Outputs of the demo notebooks (rebuilt at every run); the input data in
-# 'Demos/data_and_results/<module>/data/' are tracked
-Demos/data_and_results/*/results/
+# Outputs of the tutorial notebooks (rebuilt at every run); the input data in
+# 'Tutorials/data_and_results/<module>/data/' are tracked
+Tutorials/data_and_results/*/results/
 
 
 # =============================================================================

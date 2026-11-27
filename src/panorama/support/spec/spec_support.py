@@ -1,37 +1,38 @@
 """
-Internal helpers of the 'spec' module: input validation shared by the public
-functions, spectrum file formats and readers ('readspec', 'writespec'), the
-check buttons of 'plotspec', the interactive spectrum cleaner ('rmvspec') and
-the continuum fitting machinery ('normspec').
+Internal helpers of the 'spec' module. They comprise the input validation
+shared by the public functions, the spectrum file formats and readers
+('readspec', 'writespec'), the check buttons of 'plotspec', the interactive
+spectrum cleaner ('rmvspec') and the continuum fitting machinery ('normspec').
 
 Conventions shared by every function in this module:
-    - Functions, classes and constants are private (leading underscore);
-      they are used by the public functions of 'panorama.spec' (and
-      '_check_array' by the 'prismas' helpers) and are not exposed at the
-      package level.
+    - Functions, classes and constants are private (leading underscore) and are
+      not exposed at the package level. They are used by the public functions
+      of 'panorama.spec', and '_check_array' is also used by the 'obs' and
+      'prismas' helpers.
     - Spectrum files are read and written in the formats given by their
       extension ('_ASCII_EXTENSIONS', '_FITS_EXTENSIONS'), optionally
       followed by '.gz'.
     - Spectra are pairs (wave, flux) of 1D float NumPy arrays with the same
-      length. Wavelengths are in the units of the input spectrum (usually Å)
-      and are never converted.
+      length. Wavelengths keep the units of the input spectrum (usually Å) and
+      are never converted.
     - File arguments are paths (path + filename), given either as strings
       or as pathlib.Path objects. Output directories are never created.
     - Output spectra are written with 'panorama.spec.writespec'.
-    - Scalar real arguments are validated with '_check_real'
-      ('support/units/units_support.py'), and the file arguments of
-      'panorama.spec' with '_check_input_file' / '_check_output_file'
-      ('support/tex/tex_support.py'): these helpers are shared with the
-      other modules instead of being duplicated here.
-    - Imports are done inside each function, so the type hints are not
-      evaluated when the functions are defined.
-    - Methods of the classes are grouped by level-1 headers, so their own
-      body sections use level-2 and level-3 headers.
+    - Scalar arguments are validated with the shared helpers '_check_real',
+      '_check_integer' and '_check_bool' ('support/units/units_support.py'),
+      and paths and files with '_check_path', '_check_input_file' and
+      '_check_output_file' ('support/tex/tex_support.py'). These checks are
+      never rewritten inline.
+    - Imports are placed inside each function. Therefore, 'from __future__
+      import annotations' is required, so that the type hints are not evaluated
+      when the functions are defined.
+    - The methods of the classes are grouped by level-1 headers. Their body
+      sections therefore use level-2 and level-3 headers.
     - Interactive tools print their messages to the terminal and never raise
       exceptions inside Matplotlib callbacks.
     - All functions, class constructors and the methods called from outside
-      their class validate their inputs before computing; nested functions
-      and Matplotlib callbacks do not (see the PANORAMA conventions).
+      their class validate their inputs before computing, whereas nested
+      functions and Matplotlib callbacks do not (see the PANORAMA conventions).
 """
 
 from __future__ import annotations
@@ -51,9 +52,9 @@ _FITS_EXTENSIONS  = (".fits", ".fit", ".fts")
 
 # ####################  FITS SPECTRA  ####################
 """
-- Names of the wavelength and flux columns of FITS tables (case-insensitive),
-  and upper limit of ln(lambda): any ln(lambda) is below it, and any lambda in
-  Å or nm is above it
+- Names of the wavelength and flux columns of FITS tables (case-insensitive)
+- Upper limit of ln(lambda), which lies above any ln(lambda) value and below
+  any lambda value in Å or nm
 """
 _FITS_WAVE_COLS = ("wave", "wavelength", "lambda", "lam")
 _FITS_FLUX_COLS = ("flux", "intensity", "flx", "spec", "flambda", "counts", "cts")
@@ -62,7 +63,7 @@ _LN_WAVE_MAX    = 20.
 
 # ####################  MATPLOTLIB  ####################
 """
-- Backends without a window: they never receive mouse / keyboard events
+- Backends without a window, which never receive mouse / keyboard events
 """
 _NON_INTERACTIVE_BACKENDS = ("agg", "cairo", "pdf", "pgf", "ps", "svg", "template")
 
@@ -87,8 +88,9 @@ _RMVSPEC_HELP = """\
 
 # ####################  NORMSPEC  ####################
 """
-- Continuum functions and output spectra accepted by 'normspec', and maximum
-  number of sample points drawn (keeps the plot responsive)
+- Continuum functions and output spectra accepted by 'normspec'
+- Maximum number of sample points drawn, a limit that keeps the plot
+  responsive
 """
 _FUNCTIONS    = ("spline3", "spline1", "legendre", "chebyshev")
 _OUTPUT_TYPES = ("ratio", "difference", "fit", "data")
@@ -143,10 +145,11 @@ def _check_array(
                  name  : str,
                  label : str,
                  kind  : str = "float",
-                 size  : int | None = None
+                 size  : int | None = None,
+                 ndim  : int | None = 1
     ) -> None:
     """
-    Check that an argument is a 1D NumPy array of the expected kind (and, optionally, size).
+    Check that an argument is a NumPy array of the expected kind, dimension (1D by default) and, optionally, size.
 
     ----------
     Parameters
@@ -163,42 +166,53 @@ def _check_array(
 
         kind : str, optional
             Expected kind of the elements: 'float' (any real numeric type,
-            booleans excluded), 'int' (integers) or 'bool'. Default is
-            "float".
+            booleans excluded), 'int' (integers) or 'bool'.
+            Default is "float".
 
         size : int | None, optional
             Expected number of elements, or None (any size). Default is None.
+
+        ndim : int | None, optional
+            Expected number of dimensions, or None for any number of dimensions
+            (at least 1), e.g. one row per target with the time grid along the
+            last axis. Default is 1.
 
     -------
     Returns
     -------
         None
-            Nothing is returned; an exception is raised if the check fails.
+            Nothing is returned. An exception is raised if the check fails.
 
     ------
     Raises
     ------
         TypeError
             If 'value' is not a NumPy array, its elements are not of the
-            expected kind, or 'name', 'label', 'kind' or 'size' have the
-            wrong type.
+            expected kind, or 'name', 'label', 'kind' or 'size' has the wrong
+            type.
 
         ValueError
-            If 'value' is not 1D or does not have 'size' elements, 'name' or
-            'label' are empty, 'kind' is unknown or 'size' is negative.
+            If 'value' does not have 'ndim' dimensions (when 'ndim' is not
+            None) or does not have 'size' elements, if 'name' or 'label' is
+            empty, if 'kind' is unknown, or if 'size' is negative.
 
     -----
     Notes
     -----
-        - Shared by the 'spec' helpers that receive spectra and by the
+        - This function is shared by the 'spec' helpers that receive spectra,
+          by the 'obs' helpers that receive sampled quantities and by the
           'prismas' helpers that receive whole catalogs ('_passes',
-          '_plot_needed_models'), so that the same argument gives the same
+          '_plot_needed_models'), so that the same argument produces the same
           error messages.
     """
 
     # ####################  MODULES & PACKAGES  ####################
-    import numbers
+    # ##### PYTHON #####
     import numpy as np
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_integer
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -219,17 +233,20 @@ def _check_array(
         raise ValueError(f"Array kind 'kind' must be 'float', 'int' or 'bool'. Got '{kind}'.")
     #
     if size is not None:
-        if not isinstance(size, numbers.Integral) or isinstance(size, bool):
-            raise TypeError(f"Array size 'size' must be an integer or None. Got {type(size).__name__}.")
-        elif size < 0:
-            raise ValueError(f"Array size 'size' must be >= 0. Got {size}.")
+        size = _check_integer(size, "size", "Array size", constraint="non-negative")
+    #
+    if ndim is not None:
+        ndim = _check_integer(ndim, "ndim", "Number of array dimensions", constraint="positive")
 
 
     # ####################  COMPUTATION  ####################
+    dim_text = f"{ndim}D " if ndim is not None else ''  # E.g. '1D '
     if not isinstance(value, np.ndarray):
-        raise TypeError(f"{label} '{name}' must be a 1D NumPy array. Got {type(value).__name__}.")
-    elif value.ndim != 1:
-        raise ValueError(f"{label} '{name}' must be 1D. Got shape {value.shape}.")
+        raise TypeError(f"{label} '{name}' must be a {dim_text}NumPy array. Got {type(value).__name__}.")
+    elif ndim is not None and value.ndim != ndim:
+        raise ValueError(f"{label} '{name}' must be {ndim}D. Got shape {value.shape}.")
+    elif value.ndim == 0:  # Scalars wrapped in an array have no axis to sample
+        raise ValueError(f"{label} '{name}' must have at least one dimension. Got shape {value.shape}.")
     #
     if kind == "bool":
         valid_kind = value.dtype == bool
@@ -264,7 +281,7 @@ def _check_wave_lim(
     Returns
     -------
         None
-            Nothing is returned; an exception is raised if the check fails.
+            Nothing is returned. An exception is raised if the check fails.
 
     ------
     Raises
@@ -279,8 +296,8 @@ def _check_wave_lim(
     -----
     Notes
     -----
-        - Shared by 'plotspec', 'rmvspec' and 'normspec', so that the same
-          argument gives the same error messages.
+        - This function is shared by 'plotspec', 'rmvspec' and 'normspec', so
+          that the same argument produces the same error messages.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -330,15 +347,16 @@ def _prepare_spectrum(
             '_check_wave_lim', or None (whole spectrum).
 
         keep_flux_nonfin : bool
-            If True, points with non-finite fluxes are kept (only non-finite
-            wavelengths are discarded, as in 'normspec'); if False, they are
-            discarded too (as in 'rmvspec').
+            If True, points with non-finite fluxes are kept and only points
+            with non-finite wavelengths are discarded, as in 'normspec'. If
+            False, points with non-finite fluxes are also discarded, as in
+            'rmvspec'.
 
     -------
     Returns
     -------
         wave : np.ndarray[float]
-            Wavelengths of the kept points, sorted.
+            Sorted wavelengths of the kept points.
 
         flux : np.ndarray[float]
             Fluxes of the kept points.
@@ -347,25 +365,31 @@ def _prepare_spectrum(
     Raises
     ------
         TypeError
-            If 'wave' or 'flux' are not 1D float arrays, 'wave_lim' is not a
-            valid range type or 'keep_flux_nonfin' is not a boolean.
+            If 'wave' or 'flux' is not a 1D float array, if 'wave_lim' does not
+            have a valid range type, or if 'keep_flux_nonfin' is not a boolean.
 
         ValueError
-            If the arrays have different lengths, 'wave_lim' is not a valid
-            range, or fewer than two points remain.
+            If the arrays have different lengths, if 'wave_lim' is not a valid
+            range, or if fewer than two points remain.
 
     -----
     Notes
     -----
-        - Discarded non-finite points issue a RuntimeWarning that points to
-          the caller of the public function.
+        - When non-finite points are discarded, a RuntimeWarning is issued, and
+          this warning points to the caller of the public function.
 
-        - The sort is stable: points with equal wavelengths keep their order.
+        - The sort is stable, so points with equal wavelengths keep their
+          original order.
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     import numpy as np
     import warnings
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_bool
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -376,8 +400,7 @@ def _prepare_spectrum(
     #
     _check_wave_lim(wave_lim)
     #
-    if not isinstance(keep_flux_nonfin, bool):
-        raise TypeError(f"Non-finite flux flag 'keep_flux_nonfin' must be a boolean. Got {type(keep_flux_nonfin).__name__}.")
+    _check_bool(keep_flux_nonfin, "keep_flux_nonfin", "Non-finite flux flag")
 
 
     # ####################  COMPUTATION  ####################
@@ -433,8 +456,8 @@ def _load_spectrum(
     Returns
     -------
         wave : np.ndarray[float]
-            Wavelength array (1D, float). Strictly increasing if read from a
-            file; as given otherwise.
+            Wavelength array (1D, float). The array is strictly increasing if
+            it is read from a file and keeps the input order otherwise.
 
         flux : np.ndarray[float]
             Flux array (1D, float, same length as 'wave').
@@ -456,8 +479,8 @@ def _load_spectrum(
         - Spectrum files are read with 'readspec', which raises its own
           exceptions (see 'readspec').
 
-        - Non-finite values are kept: each calling function decides how to
-          handle them (discarding them or not).
+        - Non-finite values are kept, because each calling function decides
+          whether to discard them.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -468,14 +491,12 @@ def _load_spectrum(
 
     # ##### PANORAMA #####
     from ...spec import readspec
+    from ..units.units_support import _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(name, str):
-        raise TypeError(f"Error-message text 'name' must be a string. Got {type(name).__name__}.")
-    elif not name.strip():
-        raise ValueError(f"Error-message text 'name' must be a non-empty string. Got '{name}'.")
+    name = _check_string(name, "name", "Error-message text")
     #
     if not isinstance(spec, (tuple, list, str, os.PathLike)):
         raise TypeError(f"Spectrum '{name}' must be a (wave, flux) pair of 1D arrays or a path (str or pathlib.Path) to a spectrum file. Got {type(spec).__name__}.")
@@ -522,8 +543,8 @@ def _merge_ranges(
     Parameters
     ----------
         pairs : list[tuple[float, float]]
-            Wavelength ranges (min, max). Each pair may be given in any order
-            (it is sorted first).
+            Wavelength ranges (min, max). Each pair may be given in any order,
+            because it is sorted first.
 
     -------
     Returns
@@ -589,14 +610,14 @@ def _take_keyboard(
     -------
         disconnected : bool
             True if Matplotlib's default key handler of the figure was
-            disconnected (classic 'toolbar2' backends). The tool may then
-            forward the keys it does not use with
+            disconnected, as in the classic 'toolbar2' backends. In that case,
+            the tool can forward the keys it does not use with
             'matplotlib.backend_bases.key_press_handler'.
 
         keymaps : dict[str, list[str]]
             A dictionary keyed by toolmanager tool name; each value is its
-            original keymap, to be restored with '_release_keyboard'. Empty if
-            the backend does not use 'toolmanager'.
+            original keymap, to be restored with '_release_keyboard'. The
+            dictionary is empty if the backend does not use 'toolmanager'.
 
     ------
     Raises
@@ -610,19 +631,23 @@ def _take_keyboard(
     -----
         - No global Matplotlib setting (rcParams) is modified.
 
-        - Backends with 'toolmanager' register their shortcuts per tool: the
-          tool keys are removed from their keymaps until '_release_keyboard'
-          is called.
+        - Backends with 'toolmanager' register their shortcuts per tool. The
+          keys of the interactive tool are therefore removed from these keymaps
+          until '_release_keyboard' is called.
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     from matplotlib.figure import Figure
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_instance
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(fig, Figure):
-        raise TypeError(f"Figure 'fig' must be a matplotlib Figure. Got {type(fig).__name__}.")
+    fig = _check_instance(fig, "fig", "Figure", Figure, "a matplotlib Figure")
     #
     if not isinstance(keys, tuple) or not all(isinstance(k, str) for k in keys):
         raise TypeError(f"Tool keys 'keys' must be a tuple of strings. Got {keys!r}.")
@@ -690,16 +715,19 @@ def _release_keyboard(
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     from matplotlib.figure import Figure
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_instance
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(fig, Figure):
-        raise TypeError(f"Figure 'fig' must be a matplotlib Figure. Got {type(fig).__name__}.")
+    fig = _check_instance(fig, "fig", "Figure", Figure, "a matplotlib Figure")
     #
-    if not isinstance(keymaps, dict):
-        raise TypeError(f"Original keymaps 'keymaps' must be a dictionary. Got {type(keymaps).__name__}.")
+    keymaps = _check_instance(keymaps, "keymaps", "Original keymaps", dict, "a dictionary")
 
 
     # ####################  COMPUTATION  ####################
@@ -732,8 +760,8 @@ def _check_interactive_backend(
     Returns
     -------
         interactive : bool
-            True if the backend is interactive; False (and a RuntimeWarning)
-            otherwise.
+            True if the backend is interactive. Otherwise, False is returned
+            and a RuntimeWarning is issued.
 
     ------
     Raises
@@ -746,16 +774,18 @@ def _check_interactive_backend(
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     import matplotlib
     import warnings
 
 
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_string
+
+
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(tool, str):
-        raise TypeError(f"Tool name 'tool' must be a string. Got {type(tool).__name__}.")
-    elif not tool.strip():
-        raise ValueError(f"Tool name 'tool' must be a non-empty string. Got '{tool}'.")
+    tool = _check_string(tool, "tool", "Tool name")
 
 
     # ####################  COMPUTATION  ####################
@@ -801,8 +831,9 @@ def _draw_spectral_lines(
     Returns
     -------
         line_artists : list[Artist]
-            Vertical lines and labels drawn (two artists per line), e.g. to
-            toggle their visibility. Empty if no line is inside the range.
+            Drawn vertical lines and their labels, with two artists per line.
+            The list can be used, e.g., to toggle their visibility, and it is
+            empty if no line lies inside the range.
 
     ------
     Raises
@@ -817,17 +848,18 @@ def _draw_spectral_lines(
     -----
     Notes
     -----
-        - The lines and their colors come from '_OB_LINES' and
-          '_LINE_COLORS' ('spec_OBlines'): rest-frame air wavelengths in Å.
+        - The lines and their colors are taken from '_OB_LINES' and
+          '_LINE_COLORS' ('spec_OBlines'), with rest-frame air wavelengths in
+          Å.
 
-        - Lines outside [wave_min, wave_max] are skipped, since they would
+        - Lines outside [wave_min, wave_max] are skipped, because they would
           widen the wavelength axis.
 
-        - Each label uses a blended transform: its x coordinate is in
-          wavelength units and its y coordinate in axes units, so it follows
-          its line when zooming / panning in wavelength and always stays at
-          the bottom of the axes when zooming in flux. Labels of lines outside
-          the visible range are clipped.
+        - Each label uses a blended transform, with its x coordinate in
+          wavelength units and its y coordinate in axes units. Therefore, each
+          label follows its line when zooming / panning in wavelength and
+          always stays at the bottom of the axes when zooming in flux. Labels
+          of lines outside the visible range are clipped.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -910,7 +942,7 @@ def _split_spectrum_name(
 
         ext : str
             Lowercase extension, without the '.gz' suffix (e.g. '.fits' for
-            'HD886.fits.gz'); '' if the name has no extension.
+            'HD886.fits.gz'), or '' if the name has no extension.
 
     ------
     Raises
@@ -920,14 +952,17 @@ def _split_spectrum_name(
     """
 
     # ####################  MODULES & PACKAGES  ####################
-    import os
+    # ##### PYTHON #####
     from pathlib import Path
+
+
+    # ##### PANORAMA #####
+    from ..tex.tex_support import _check_path
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(file, (str, os.PathLike)):
-        raise TypeError(f"Spectrum file 'file' must be a path (str or pathlib.Path) to the spectrum file. Got {type(file).__name__}.")
+    _check_path(file, "file", "Spectrum file", " to the spectrum file")
 
 
     # ####################  COMPUTATION  ####################
@@ -976,44 +1011,45 @@ def _spectrum_file_format(
 
         base_path : Path
             'file' without its extension and the '.gz' suffix (e.g.
-            'results/HD886'), used to name the files written next to it.
+            'results/HD886'), which is used to name the files written in the
+            same directory.
 
     ------
     Raises
     ------
         TypeError
-            If 'file' is not a path, or 'name' or 'label' are not strings.
+            If 'file' is not a path, or 'name' or 'label' is not a string.
 
         ValueError
             If the extension of 'file' (without '.gz') is not supported, or
-            'name' or 'label' are empty.
+            'name' or 'label' is empty.
 
     -----
     Notes
     -----
-        - Shared by 'readspec', 'writespec', 'rmvspec' and 'normspec', so that
-          the files read and written have the same formats and unsupported
-          extensions give the same error message (they are rejected before
-          any interactive window opens).
+        - This function is shared by 'readspec', 'writespec', 'rmvspec' and
+          'normspec', so that the files read and written have the same formats
+          and unsupported extensions produce the same error message.
+          Unsupported extensions are rejected before any interactive window
+          opens.
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     from pathlib import Path
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
     basename, compressed, ext = _split_spectrum_name(file)  # Also checks that 'file' is a path
     #
-    if not isinstance(name, str):
-        raise TypeError(f"Error-message text 'name' must be a string. Got {type(name).__name__}.")
-    elif not name.strip():
-        raise ValueError(f"Error-message text 'name' must be a non-empty string. Got '{name}'.")
+    name = _check_string(name, "name", "Error-message text")
     #
-    if not isinstance(label, str):
-        raise TypeError(f"Error-message text 'label' must be a string. Got {type(label).__name__}.")
-    elif not label.strip():
-        raise ValueError(f"Error-message text 'label' must be a non-empty string. Got '{label}'.")
+    label = _check_string(label, "label", "Error-message text")
 
 
     # ####################  COMPUTATION  ####################
@@ -1067,23 +1103,24 @@ def _read_ascii(
             If 'file' is not a path.
 
         ValueError
-            If a data line has fewer than two columns, the number of columns
-            changes, the wavelength / flux of a data line are not numeric or
-            there are no data.
+            If a data line has fewer than two columns, if the number of columns
+            changes between lines, if the wavelength or flux of a data line is
+            not numeric, or if the file contains no data.
 
     -----
     Notes
     -----
-        - Lines starting with '#' and empty lines are ignored. Commas and
-          semicolons are accepted as separators, besides whitespace.
+        - Lines starting with '#' and empty lines are ignored. In addition to
+          whitespace, commas and semicolons are accepted as separators.
 
-        - Non-numeric lines before the first data line (column names
-          without '#', e.g. 'wavelength flux') are skipped with a warning.
-          After the first data line, a non-numeric wavelength or flux raises
-          an error.
+        - Non-numeric lines before the first data line, such as column names
+          without '#' (e.g. 'wavelength flux'), are skipped with a warning.
+          After the first data line, a non-numeric wavelength or flux raises a
+          ValueError.
 
-        - Only the first two columns must be numeric: extra columns (e.g.
-          quality flags) may contain text and trigger a warning.
+        - Only the first two columns must be numeric. Extra columns (e.g.
+          quality flags) may contain text, and their presence triggers a
+          warning.
 
         - Every data line must have the same number of columns.
     """
@@ -1185,19 +1222,19 @@ def _read_fits(
             If 'file' is not a path.
 
         ValueError
-            If the file contains neither a table with wavelength / flux
-            columns nor an image with data, or the WCS keywords of the image
+            If the file contains neither a table with wavelength and flux
+            columns nor an image with data, or if the WCS keywords of the image
             are missing.
 
     -----
     Notes
     -----
-        - The binary table is tried first ('_read_fits_table'), then the
-          image ('_read_fits_image').
+        - The binary table reader ('_read_fits_table') is tried first, followed
+          by the image reader ('_read_fits_image').
 
-        - Instrument-specific layouts (e.g. a pipeline that stores the
-          spectrum in another way) are added here, as another reading
-          function tried before the generic ones.
+        - Instrument-specific layouts, e.g. of a pipeline that stores the
+          spectrum in a different way, are to be added here as additional
+          reading functions. These functions are tried before the generic ones.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -1259,23 +1296,27 @@ def _read_fits_table(
     -----
     Notes
     -----
-        - Columns are searched by name ('_FITS_WAVE_COLS' / '_FITS_FLUX_COLS',
-          case-insensitive) across every extension (e.g. HERMES / IACOB
-          spectra, files written by 'writespec').
+        - Columns are searched for by name ('_FITS_WAVE_COLS' /
+          '_FITS_FLUX_COLS', case-insensitive) across every extension, e.g. in
+          HERMES / IACOB spectra and in the files written by 'writespec'.
 
-        - Tables without recognizable columns (observing logs, order
-          lists...) are skipped: they may be auxiliary tables next to an
-          image.
+        - Tables without recognizable columns, such as observing logs or order
+          lists, are skipped, because they may be auxiliary tables that
+          accompany an image.
 
-        - If the columns store several rows, only the first one is used
-          (with a warning).
+        - If the columns store several rows, only the first row is used, and a
+          warning is issued.
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     from astropy.io import fits
     import numpy as np
-    import os
     import warnings
+
+
+    # ##### PANORAMA #####
+    from ..tex.tex_support import _check_path
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -1283,8 +1324,7 @@ def _read_fits_table(
     if not isinstance(hdul, fits.HDUList):
         raise TypeError(f"Open FITS file 'hdul' must be an astropy HDUList. Got {type(hdul).__name__}.")
     #
-    if not isinstance(file, (str, os.PathLike)):
-        raise TypeError(f"Spectrum file 'file' must be a path (str or pathlib.Path) to the spectrum file. Got {type(file).__name__}.")
+    _check_path(file, "file", "Spectrum file", " to the spectrum file")
 
 
     # ####################  COMPUTATION  ####################
@@ -1330,8 +1370,8 @@ def _read_fits_image(
             Open FITS file.
 
         file : Path
-            Path and filename of the FITS file (used in the messages and to
-            detect ln(lambda) scales from 'log' in its name).
+            Path and filename of the FITS file. It is used in the messages and
+            to detect ln(lambda) scales from 'log' in its name.
 
     -------
     Returns
@@ -1353,25 +1393,28 @@ def _read_fits_image(
     Notes
     -----
         1. IMAGE
-            - Normally the PrimaryHDU, but some pipelines leave it empty and
-              put the spectrum (with its own WCS header) in an extension.
-              Keywords are searched in the image header first, then in the
-              primary header.
+            - The image is normally the PrimaryHDU. However, some pipelines
+              leave the PrimaryHDU empty and store the spectrum, with its own
+              WCS header, in an extension. Keywords are therefore searched for
+              in the image header first and then in the primary header.
 
-            - Multi-dimensional images (e.g. flux + error, IRAF multispec):
-              the first 1D spectrum (first row) is used, with a warning.
+            - For multi-dimensional images (e.g. flux + error, IRAF multispec),
+              the first 1D spectrum (first row) is used, and a warning is
+              issued.
 
-            - Missing CRPIX1: pixel 1 is assumed (FEROS / IRAF convention).
+            - If CRPIX1 is missing, pixel 1 is assumed (FEROS / IRAF
+              convention).
 
         2. WAVELENGTH SCALE
-            - DC-FLAG = 1: log10(lambda) (IRAF).
+            - DC-FLAG = 1 indicates log10(lambda) values (IRAF).
 
-            - CTYPE1 ending in '-LOG': logarithmic scale of the FITS standard
-              (Greisen et al. 2006).
+            - A CTYPE1 ending in '-LOG' indicates the logarithmic scale of the
+              FITS standard (Greisen et al. 2006).
 
-            - Values below '_LN_WAVE_MAX' with '-LOG' in CTYPE1 or 'log' in
-              the file name: ln(lambda) (e.g. HERMES '*_log_merged_cf.fits'
-              spectra, whose headers do not flag the scale).
+            - Values below '_LN_WAVE_MAX' are interpreted as ln(lambda) if
+              CTYPE1 contains '-LOG' or the file name contains 'log'. This rule
+              covers, e.g., the HERMES '*_log_merged_cf.fits' spectra, whose
+              headers do not flag the scale.
 
     ----------
     References
@@ -1381,11 +1424,15 @@ def _read_fits_image(
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     from astropy.io import fits
     import numpy as np
-    import os
     from pathlib import Path
     import warnings
+
+
+    # ##### PANORAMA #####
+    from ..tex.tex_support import _check_path
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -1393,8 +1440,7 @@ def _read_fits_image(
     if not isinstance(hdul, fits.HDUList):
         raise TypeError(f"Open FITS file 'hdul' must be an astropy HDUList. Got {type(hdul).__name__}.")
     #
-    if not isinstance(file, (str, os.PathLike)):
-        raise TypeError(f"Spectrum file 'file' must be a path (str or pathlib.Path) to the spectrum file. Got {type(file).__name__}.")
+    _check_path(file, "file", "Spectrum file", " to the spectrum file")
 
 
     # ##########  FUNCTIONS  ##########
@@ -1412,8 +1458,8 @@ def _read_fits_image(
                 Keyword name (e.g. 'CRVAL1').
 
             default : object, optional
-                Value returned if no header contains the keyword. Default is
-                None.
+                Value returned if no header contains the keyword.
+                Default is None.
 
         -------
         Returns
@@ -1493,8 +1539,9 @@ class _SpectrumToggle:
             button.
 
         line_artists : list[Artist]
-            Vertical lines and labels of the OB-type star diagnostic lines
-            (see '_draw_spectral_lines'); empty if they are not drawn.
+            Vertical lines and labels of the OB-type star diagnostic lines (see
+            '_draw_spectral_lines'). The list is empty if the lines are not
+            drawn.
 
         lines_label : str
             Text of the check button of the spectral lines.
@@ -1502,9 +1549,9 @@ class _SpectrumToggle:
     -----
     Notes
     -----
-        - Matplotlib may keep only weak references to bound-method callbacks,
-          so 'plotspec' stores this object in the figure to keep the check
-          buttons working while the figure is open.
+        - Matplotlib may keep only weak references to bound-method callbacks.
+          Therefore, 'plotspec' stores this object in the figure, so that the
+          check buttons remain responsive while the figure is open.
     """
 
     # ####################  INIT  ####################
@@ -1529,8 +1576,8 @@ class _SpectrumToggle:
                 button.
 
             line_artists : list[Artist]
-                Vertical lines and labels of the OB-type star diagnostic
-                lines; empty if they are not drawn.
+                Vertical lines and labels of the OB-type star diagnostic lines.
+                The list is empty if the lines are not drawn.
 
             lines_label : str
                 Text of the check button of the spectral lines.
@@ -1552,15 +1599,19 @@ class _SpectrumToggle:
         """
 
         # ##########  MODULES & PACKAGES  ##########
+        # ##### PYTHON #####
         from matplotlib.artist import Artist
         from matplotlib.figure import Figure
         from matplotlib.lines import Line2D
 
 
+        # ##### PANORAMA #####
+        from ..units.units_support import _check_instance, _check_string
+
+
         # ##########  INPUTS VALIDATION  ##########
         # ##### VALUES #####
-        if not isinstance(fig, Figure):
-            raise TypeError(f"Figure 'fig' must be a matplotlib Figure. Got {type(fig).__name__}.")
+        fig = _check_instance(fig, "fig", "Figure", Figure, "a matplotlib Figure")
         #
         if not isinstance(spectra_plots, list) or not all(isinstance(p, Line2D) for p in spectra_plots):
             raise TypeError(f"Spectrum curves 'spectra_plots' must be a list of matplotlib Line2D. Got {type(spectra_plots).__name__}.")
@@ -1568,10 +1619,7 @@ class _SpectrumToggle:
         if not isinstance(line_artists, list) or not all(isinstance(a, Artist) for a in line_artists):
             raise TypeError(f"Spectral line artists 'line_artists' must be a list of matplotlib artists. Got {type(line_artists).__name__}.")
         #
-        if not isinstance(lines_label, str):
-            raise TypeError(f"Spectral lines button label 'lines_label' must be a string. Got {type(lines_label).__name__}.")
-        elif not lines_label.strip():
-            raise ValueError(f"Spectral lines button label 'lines_label' must be a non-empty string. Got '{lines_label}'.")
+        lines_label = _check_string(lines_label, "lines_label", "Spectral lines button label")
 
 
         # ##########  PARAMETERS  ##########
@@ -1587,7 +1635,7 @@ class _SpectrumToggle:
                     label : str
         ) -> None:
         """
-        Toggle the visibility of the spectrum with the given label, or of all the spectral lines; callback of the check buttons.
+        Toggle the visibility of the spectrum with the given label, or of all the spectral lines, as the callback of the check buttons.
 
         ----------
         Parameters
@@ -1600,7 +1648,7 @@ class _SpectrumToggle:
         -------
             None
                 The visibility of the spectrum (or of the spectral lines and
-                their labels) is toggled and the figure redrawn.
+                their labels) is toggled, and the figure is redrawn.
         """
 
         # ##########  COMPUTATION  ##########
@@ -1647,47 +1695,48 @@ class _InteractiveSpectrumCleaner:
             (nothing is saved).
 
         show_lines : bool, optional
-            Draw the OB-type star diagnostic lines. Default is True.
+            If True, draw the OB-type star diagnostic lines. Default is True.
 
         autosave : bool, optional
-            Save the cleaned spectrum when the window is closed. Default is
-            True.
+            If True, save the cleaned spectrum when the window is closed.
+            Default is True.
 
     -----
     Notes
     -----
         1. USE
-            - Spans are selected by dragging the left mouse button (red) and
-              removed with 'r'. Removed points stay visible in light gray;
-              every removal can be undone / redone.
+            - Spans are selected (in red) by dragging with the left mouse
+              button and are removed with 'r'. Removed points remain visible in
+              light gray, and every removal can be undone / redone.
 
             - The cleaned spectrum is returned by '_run' when the window is
               closed.
 
         2. KEYBOARD
-            - Matplotlib's default key handler is disconnected for this
-              figure only (no global rcParams are modified). Every key goes to
-              '_on_key': the keys of the tool (see 'KEYS') run the tool
-              action, and any other key is forwarded to Matplotlib's default
-              handler, so zoom ('o'), pan ('p'), close ('q'), arrows... keep
-              working.
+            - Matplotlib's default key handler is disconnected for this figure
+              only, and no global rcParams are modified. Every key is sent to
+              '_on_key'. There, the keys of the tool (see 'KEYS') run the
+              corresponding action, and any other key is forwarded to
+              Matplotlib's default handler. Therefore, zoom ('o'), pan ('p'),
+              close ('q') and the arrow keys remain available.
 
-            - Backends with 'toolmanager' register their shortcuts per tool:
-              the keys of the tool are removed from their keymaps while the
-              window is open and restored when it is closed (see
-              '_take_keyboard').
+            - Backends with 'toolmanager' register their shortcuts per tool.
+              The keys of the tool are therefore removed from these keymaps
+              while the window is open, and they are restored when it is closed
+              (see '_take_keyboard').
 
-            - 'shift+<letter>' (sent by some backends) is normalized to the
-              uppercase letter, so 'U', 'S' and 'D' work everywhere.
+            - Some backends send 'shift+<letter>' for an uppercase letter. This
+              key is normalized to the uppercase letter, so that 'U', 'S' and
+              'D' work with every backend.
 
             - 'l' shows / hides the OB-type star lines, replacing Matplotlib's
               log-scale toggle of the flux axis in this window.
 
         3. OUTPUT FILES
-            - The cleaned spectrum is written with 'writespec' (format chosen
-              from the extension of 'output_file'). Figures and exported spans
-              are named after 'base_path': 'output_file' without its
-              extension (and '.gz').
+            - The cleaned spectrum is written with 'writespec', which chooses
+              the format from the extension of 'output_file'. Figures and
+              exported spans are named after 'base_path', which is
+              'output_file' without its extension and without '.gz'.
     """
 
     # ####################  CONFIGURATION  ####################
@@ -1716,20 +1765,22 @@ class _InteractiveSpectrumCleaner:
                 Flux array (finite, same length as 'wave').
 
             output_file : Path | None
-                File where the cleaned spectrum is saved with 'writespec' ('s',
-                'S' and, if 'autosave', on closing), in an existing directory
-                and with an extension supported by 'writespec'. None disables
-                saving and exporting.
+                File where the cleaned spectrum is saved with 'writespec'. The
+                spectrum is saved with 's' or 'S' and, if 'autosave' is True,
+                when the window is closed. The file must be in an existing
+                directory and have an extension supported by 'writespec'. None
+                disables saving and exporting.
 
             show_lines : bool, optional
-                Draw the OB-type star diagnostic lines inside the spectrum
-                ('_OB_LINES'), labeled at the bottom of the axes. They can be
-                hidden / shown with 'l'. Default is True.
+                If True, draw the OB-type star diagnostic lines ('_OB_LINES')
+                within the wavelength range of the spectrum, with labels at the
+                bottom of the axes. The 'l' key hides or shows them.
+                Default is True.
 
             autosave : bool, optional
                 Save the cleaned spectrum to 'output_file' when the window is
-                closed, unless it has not changed since the last save. Default
-                is True.
+                closed, unless it has not changed since the last save.
+                Default is True.
 
         -------
         Returns
@@ -1744,14 +1795,19 @@ class _InteractiveSpectrumCleaner:
                 If any input has the wrong type.
 
             ValueError
-                If the arrays have different lengths, fewer than two points or
-                non-finite / unsorted values, or the extension of
-                'output_file' is not supported by 'writespec'.
+                If the arrays have different lengths, contain fewer than two
+                points or contain non-finite or unsorted values, or if
+                'writespec' does not support the extension of 'output_file'.
         """
 
         # ##########  MODULES & PACKAGES  ##########
+        # ##### PYTHON #####
         import numpy as np
         from pathlib import Path
+
+
+        # ##### PANORAMA #####
+        from ..units.units_support import _check_bool
 
 
         # ##########  INPUTS VALIDATION  ##########
@@ -1772,11 +1828,9 @@ class _InteractiveSpectrumCleaner:
             raise TypeError(f"Output file 'output_file' must be a pathlib.Path (already validated by 'rmvspec') or None. Got {type(output_file).__name__}.")
         base_path = _spectrum_file_format(output_file)[1] if output_file is not None else None  # Also rejects unsupported extensions
         #
-        if not isinstance(show_lines, bool):
-            raise TypeError(f"Spectral lines flag 'show_lines' must be a boolean. Got {type(show_lines).__name__}.")
+        _check_bool(show_lines, "show_lines", "Spectral lines flag")
         #
-        if not isinstance(autosave, bool):
-            raise TypeError(f"Autosave flag 'autosave' must be a boolean. Got {type(autosave).__name__}.")
+        _check_bool(autosave, "autosave", "Autosave flag")
 
 
         # ##########  PARAMETERS  ##########
@@ -1889,8 +1943,8 @@ class _InteractiveSpectrumCleaner:
         Returns
         -------
             None
-                The y limits of the axes are updated (unchanged if no kept
-                point is visible).
+                The y limits of the axes are updated. They remain unchanged if
+                no kept point is visible.
         """
 
         # ##########  PLOTTING  ##########
@@ -1927,7 +1981,7 @@ class _InteractiveSpectrumCleaner:
                 self
         ) -> None:
         """
-        Update the curves keeping the current zoom of the user.
+        Update the curves while preserving the current zoom of the user.
 
         -------
         Returns
@@ -2067,7 +2121,7 @@ class _InteractiveSpectrumCleaner:
                    self
         ) -> None:
         """
-        Store the current state before an edit; a new edit clears the redo stack.
+        Store the current state before an edit and clear the redo stack.
 
         -------
         Returns
@@ -2128,7 +2182,7 @@ class _InteractiveSpectrumCleaner:
                      self
         ) -> None:
         """
-        Restore every removed point ('a'); the action can be undone.
+        Restore every removed point ('a') as an edit that can be undone.
 
         -------
         Returns
@@ -2221,8 +2275,8 @@ class _InteractiveSpectrumCleaner:
         Returns
         -------
             None
-                The visibility of the lines is toggled (a message is printed
-                if no line was drawn).
+                The visibility of the lines is toggled. A message is printed if
+                no line was drawn.
         """
 
         # ##########  PLOTTING  ##########
@@ -2240,7 +2294,7 @@ class _InteractiveSpectrumCleaner:
                     self
         ) -> bool:
         """
-        Check that an output file was given, printing a message otherwise.
+        Check that an output file was given, and print a message otherwise.
 
         -------
         Returns
@@ -2266,9 +2320,9 @@ class _InteractiveSpectrumCleaner:
         Parameters
         ----------
             png : bool, optional
-                If True, also save the figure as '<stem>.png' and '<stem>.pkl'
-                next to 'output_file' ('<stem>' = 'base_path'), with
-                'savefig_pkl'. Default is False.
+                If True, also save the figure with 'savefig_pkl' as
+                '<stem>.png' and '<stem>.pkl' in the directory of
+                'output_file', where '<stem>' is 'base_path'. Default is False.
 
         -------
         Returns
@@ -2282,17 +2336,18 @@ class _InteractiveSpectrumCleaner:
         Notes
         -----
             - Wavelengths and fluxes are written with the precision of
-              'writespec' ('%.12g' and '%.10g' in ASCII files, float64 in FITS
-              files), so absolute fluxes (~1e-15) keep their precision.
+              'writespec', i.e. '%.12g' and '%.10g' in ASCII files and float64
+              in FITS files. Absolute fluxes (~1e-15) therefore retain their
+              precision.
 
             - Pending (red) selections and the status line are hidden in the
-              saved figure, so the tight crop of 'savefig_pkl' fits the axes
-              without blank margins. They are shown again afterwards and the
-              window stays open.
+              saved figure, so that the tight crop of 'savefig_pkl' fits the
+              axes without blank margins. They are shown again afterwards, and
+              the window remains open.
 
-            - Errors while writing (e.g. permissions, or repeated wavelengths
-              rejected by 'writespec') are printed, not raised, so the window
-              stays usable.
+            - Errors that occur while writing are printed instead of raised, so
+              that the window remains usable. Examples are a missing write
+              permission and repeated wavelengths, which 'writespec' rejects.
         """
 
         # ##########  MODULES & PACKAGES  ##########
@@ -2336,7 +2391,7 @@ class _InteractiveSpectrumCleaner:
                       suffix : str
         ) -> None:
         """
-        Export spans, merged, to '<stem>_<suffix>.txt' ('d': removed, 'D': pending).
+        Merge spans and export them to '<stem>_<suffix>.txt' ('d': removed spans, 'D': pending spans).
 
         ----------
         Parameters
@@ -2351,9 +2406,9 @@ class _InteractiveSpectrumCleaner:
         Returns
         -------
             None
-                The spans are written as two tab-separated columns (wave_min,
-                wave_max) with a '#' header, next to 'output_file'
-                ('<stem>' = 'base_path').
+                The spans are written in the directory of 'output_file' as two
+                tab-separated columns (wave_min, wave_max) with a '#' header,
+                where '<stem>' is 'base_path'.
         """
 
         # ##########  MODULES & PACKAGES  ##########
@@ -2393,7 +2448,7 @@ class _InteractiveSpectrumCleaner:
         Returns
         -------
             key : str | None
-                Normalized key (e.g. 'U'); other keys are returned unchanged.
+                Normalized key (e.g. 'U'). Other keys are returned unchanged.
         """
 
         # ##########  OUTPUT  ##########
@@ -2455,7 +2510,7 @@ class _InteractiveSpectrumCleaner:
                   event : CloseEvent
         ) -> None:
         """
-        Autosave the cleaned spectrum (if enabled and changed) and restore the keymaps when the window closes.
+        Autosave the cleaned spectrum if autosaving is enabled and the spectrum has changed, and restore the keymaps when the window closes.
 
         ----------
         Parameters
@@ -2501,9 +2556,9 @@ class _InteractiveSpectrumCleaner:
         -----
         Notes
         -----
-            - With a non-interactive backend (e.g. Agg, inline) a
-              RuntimeWarning is issued, the figure is closed without
-              autosaving and the spectrum is returned unmodified.
+            - With a non-interactive backend (e.g. Agg or the inline backend),
+              a RuntimeWarning is issued, and the figure is closed without
+              autosaving. The spectrum is then returned unmodified.
         """
 
         # ##########  MODULES & PACKAGES  ##########
@@ -2580,15 +2635,15 @@ def _parse_sample(
             pair does not contain real numbers.
 
         ValueError
-            If a range of the string is malformed, a pair has non-finite
-            values, 'sample' is empty, no range overlaps [wmin, wmax], or
-            'wmin' / 'wmax' are NaN or wmin > wmax.
+            If a range of the 'sample' string is malformed, a pair has
+            non-finite values, 'sample' is empty, no range overlaps
+            [wmin, wmax], or 'wmin' / 'wmax' is NaN or wmin > wmax.
 
     -----
     Notes
     -----
-        - 'wmin' and 'wmax' may be -inf / +inf, to check only the format of
-          'sample' (see '_check_fit_parameters').
+        - 'wmin' and 'wmax' may be -inf / +inf in order to check only the
+          format of 'sample' (see '_check_fit_parameters').
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -2693,7 +2748,7 @@ def _check_fit_parameters(
                           output_type : str
     ) -> dict[str, str | int | float]:
     """
-    Validate the continuum fitting parameters of 'normspec' and return them normalized.
+    Validate the continuum fitting parameters of 'normspec' and return them with standard Python types and the full name of 'output_type'.
 
     ----------
     Parameters
@@ -2710,7 +2765,7 @@ def _check_fit_parameters(
             checked here.
 
         naverage : int
-            Pixels combined into each sample point (non-zero).
+            Number of pixels combined into each sample point (non-zero).
 
         low_reject : float
             Rejection limit below the fit, in rms units (>= 0).
@@ -2740,7 +2795,7 @@ def _check_fit_parameters(
                     Order of the function, as a Python int.
 
                 - 'naverage' : int
-                    Pixels per sample point, as a Python int.
+                    Number of pixels per sample point, as a Python int.
 
                 - 'low_reject' : float
                     Low rejection limit (rms units), as a Python float.
@@ -2771,62 +2826,41 @@ def _check_fit_parameters(
     -----
     Notes
     -----
-        - Shared by 'normspec' and '_ContinuumFit', so that both give the same
-          error messages. Resolving 'output_type' twice is harmless.
+        - This function is shared by 'normspec' and '_ContinuumFit', so that
+          both produce the same error messages. Resolving 'output_type' twice
+          has no effect on the result.
     """
 
     # ####################  MODULES & PACKAGES  ####################
-    import numbers
+    # ##### PYTHON #####
     import numpy as np
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_integer, _check_real, _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(function, str):
-        raise TypeError(f"Continuum function 'function' must be a string. Got {type(function).__name__}.")
-    elif function not in _FUNCTIONS:
+    function = _check_string(function, "function", "Continuum function", allow_empty=True)  # Unknown names, including '', are rejected below
+    if function not in _FUNCTIONS:
         raise ValueError(f"Continuum function 'function' must be one of {_FUNCTIONS}. Got '{function}'.")
     #
-    if not isinstance(order, numbers.Integral) or isinstance(order, bool):
-        raise TypeError(f"Continuum order 'order' must be an integer. Got {type(order).__name__}.")
-    elif order < 1:
-        raise ValueError(f"Continuum order 'order' must be >= 1. Got {order}.")
+    order = _check_integer(order, "order", "Continuum order", constraint="positive")
     #
     _parse_sample(sample, -np.inf, np.inf)  # Format only; the overlap with the spectrum is checked by '_ContinuumFit'
     #
-    if not isinstance(naverage, numbers.Integral) or isinstance(naverage, bool):
-        raise TypeError(f"Number of pixels per sample point 'naverage' must be an integer. Got {type(naverage).__name__}.")
-    elif naverage == 0:
-        raise ValueError(f"Number of pixels per sample point 'naverage' must be non-zero. Got {naverage}.")
+    naverage = _check_integer(naverage, "naverage", "Number of pixels per sample point", constraint="non-zero")
     #
-    if not isinstance(low_reject, numbers.Real) or isinstance(low_reject, bool):
-        raise TypeError(f"Low rejection limit 'low_reject' (in rms units) must be a real number. Got {type(low_reject).__name__}.")
-    elif not np.isfinite(low_reject):
-        raise ValueError(f"Low rejection limit 'low_reject' (in rms units) must be finite. Got {low_reject}.")
-    elif low_reject < 0:
-        raise ValueError(f"Low rejection limit 'low_reject' (in rms units) must be >= 0. Got {low_reject}.")
+    low_reject = _check_real(low_reject, "low_reject", "Low rejection limit", "in rms units", "non-negative")
     #
-    if not isinstance(high_reject, numbers.Real) or isinstance(high_reject, bool):
-        raise TypeError(f"High rejection limit 'high_reject' (in rms units) must be a real number. Got {type(high_reject).__name__}.")
-    elif not np.isfinite(high_reject):
-        raise ValueError(f"High rejection limit 'high_reject' (in rms units) must be finite. Got {high_reject}.")
-    elif high_reject < 0:
-        raise ValueError(f"High rejection limit 'high_reject' (in rms units) must be >= 0. Got {high_reject}.")
+    high_reject = _check_real(high_reject, "high_reject", "High rejection limit", "in rms units", "non-negative")
     #
-    if not isinstance(niterate, numbers.Integral) or isinstance(niterate, bool):
-        raise TypeError(f"Maximum number of rejection iterations 'niterate' must be an integer. Got {type(niterate).__name__}.")
-    elif niterate < 1:
-        raise ValueError(f"Maximum number of rejection iterations 'niterate' must be >= 1. Got {niterate}.")
+    niterate = _check_integer(niterate, "niterate", "Maximum number of rejection iterations", constraint="positive")
     #
-    if not isinstance(grow, numbers.Real) or isinstance(grow, bool):
-        raise TypeError(f"Rejection growing radius 'grow' (in sample points) must be a real number. Got {type(grow).__name__}.")
-    elif not np.isfinite(grow):
-        raise ValueError(f"Rejection growing radius 'grow' (in sample points) must be finite. Got {grow}.")
-    elif grow < 0:
-        raise ValueError(f"Rejection growing radius 'grow' (in sample points) must be >= 0. Got {grow}.")
+    grow = _check_real(grow, "grow", "Rejection growing radius", "in sample points", "non-negative")
     #
-    if not isinstance(output_type, str):
-        raise TypeError(f"Output spectrum type 'output_type' must be a string. Got {type(output_type).__name__}.")
+    output_type = _check_string(output_type, "output_type", "Output spectrum type", allow_empty=True)  # Empty, unknown or ambiguous abbreviations are rejected below
     matches = [t for t in _OUTPUT_TYPES if output_type and t.startswith(output_type)]  # Full names that start with the given abbreviation
     if len(matches) != 1:  # Empty, unknown or ambiguous abbreviation
         raise ValueError(f"Output spectrum type 'output_type' must be one of {_OUTPUT_TYPES} or a unique abbreviation. Got '{output_type}'.")
@@ -2870,21 +2904,23 @@ def _sample_points(
             Sorted, merged wavelength ranges (min, max) to sample.
 
         naverage : int
-            Number of consecutive pixels combined into each sample point:
-            their average if positive, their median if negative. Non-zero.
+            Number of consecutive pixels combined into each sample point: their
+            average is used if the value is positive, and their median if it is
+            negative. The value must be non-zero.
 
     -------
     Returns
     -------
         x_s : np.ndarray[float]
-            Wavelengths of the sample points (mean wavelength of each group),
-            sorted.
+            Sorted wavelengths of the sample points (mean wavelength of each
+            group).
 
         y_s : np.ndarray[float]
             Fluxes of the sample points.
 
         pix_group : np.ndarray[int]
-            Index of the sample point of each pixel (-1 = pixel not sampled).
+            Index of the sample point of each pixel, or -1 for pixels not
+            sampled.
 
     ------
     Raises
@@ -2898,13 +2934,18 @@ def _sample_points(
     -----
     Notes
     -----
-        - Groups never cross region borders: the last group of a region may
-          have fewer than |naverage| pixels (IRAF 'sample' + 'naverage').
+        - Groups never cross region borders, as with the IRAF parameters
+          'sample' and 'naverage'. The last group of a region may therefore
+          contain fewer than |naverage| pixels.
     """
 
     # ####################  MODULES & PACKAGES  ####################
-    import numbers
+    # ##### PYTHON #####
     import numpy as np
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_integer
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -2915,10 +2956,7 @@ def _sample_points(
     #
     _merge_ranges(regions)  # Type check of the (min, max) ranges only
     #
-    if not isinstance(naverage, numbers.Integral) or isinstance(naverage, bool):
-        raise TypeError(f"Number of pixels per sample point 'naverage' must be an integer. Got {type(naverage).__name__}.")
-    elif naverage == 0:
-        raise ValueError(f"Number of pixels per sample point 'naverage' must be non-zero. Got {naverage}.")
+    naverage = _check_integer(naverage, "naverage", "Number of pixels per sample point", constraint="non-zero")
 
 
     # ####################  PARAMETERS  ####################
@@ -2987,12 +3025,12 @@ def _fit_function(
             number of polynomial terms (degree + 1).
 
         wmin : float
-            Minimum wavelength of the spectrum (polynomial domain and spline
-            interval).
+            Minimum wavelength of the spectrum, which bounds the polynomial
+            domain and the spline interval.
 
         wmax : float
-            Maximum wavelength of the spectrum (polynomial domain and spline
-            interval).
+            Maximum wavelength of the spectrum, which bounds the polynomial
+            domain and the spline interval.
 
         quiet : bool, optional
             If True, do not warn when the spline knots are moved to sample
@@ -3011,17 +3049,17 @@ def _fit_function(
             If any input has the wrong type.
 
         ValueError
-            If the arrays have different lengths, 'function' is unknown,
-            'order' < 1, or the wavelength limits are not finite with
-            wmin < wmax.
+            If the arrays have different lengths, if 'function' is unknown, if
+            'order' < 1, or if the wavelength limits are not finite or do not
+            satisfy wmin < wmax.
 
     -----
     Notes
     -----
-        - If some spline pieces have no sample points (e.g. gaps between
+        - If some spline pieces contain no sample points (e.g. gaps between
           sample regions), the knots are placed at quantiles of the points
-          instead, so the Schoenberg-Whitney conditions hold (Schoenberg &
-          Whitney 1953).
+          instead, so that the Schoenberg-Whitney conditions are satisfied
+          (Schoenberg & Whitney 1953).
 
     ----------
     References
@@ -3032,14 +3070,13 @@ def _fit_function(
 
     # ####################  MODULES & PACKAGES  ####################
     # ##### PYTHON #####
-    import numbers
     import numpy as np
     from scipy.interpolate import LSQUnivariateSpline
     import warnings
 
 
     # ##### PANORAMA #####
-    from ..units.units_support import _check_real
+    from ..units.units_support import _check_bool, _check_integer, _check_real, _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -3048,15 +3085,11 @@ def _fit_function(
     #
     _check_array(y, "y", "Sample fluxes", size=x.size)
     #
-    if not isinstance(function, str):
-        raise TypeError(f"Continuum function 'function' must be a string. Got {type(function).__name__}.")
-    elif function not in _FUNCTIONS:
+    function = _check_string(function, "function", "Continuum function", allow_empty=True)  # Unknown names, including '', are rejected below
+    if function not in _FUNCTIONS:
         raise ValueError(f"Continuum function 'function' must be one of {_FUNCTIONS}. Got '{function}'.")
     #
-    if not isinstance(order, numbers.Integral) or isinstance(order, bool):
-        raise TypeError(f"Continuum order 'order' must be an integer. Got {type(order).__name__}.")
-    elif order < 1:
-        raise ValueError(f"Continuum order 'order' must be >= 1. Got {order}.")
+    order = _check_integer(order, "order", "Continuum order", constraint="positive")
     #
     _check_real(wmin, "wmin", "Minimum wavelength of the spectrum")
     #
@@ -3064,8 +3097,7 @@ def _fit_function(
     if wmin >= wmax:
         raise ValueError(f"Wavelength limits 'wmin' and 'wmax' must satisfy wmin < wmax. Got {wmin} and {wmax}.")
     #
-    if not isinstance(quiet, bool):
-        raise TypeError(f"Quiet flag 'quiet' must be a boolean. Got {type(quiet).__name__}.")
+    _check_bool(quiet, "quiet", "Quiet flag")
 
 
     # ####################  COMPUTATION  ####################
@@ -3082,7 +3114,7 @@ def _fit_function(
         return LSQUnivariateSpline(x, y, knots, bbox=[wmin, wmax], k=k)  # Least-squares spline with fixed knots
     except ValueError:  # Schoenberg-Whitney conditions not satisfied (pieces without sample points)
         if not quiet:
-            warnings.warn(f"Some of the {order} equal spline pieces have no sample points; knots placed at sample quantiles instead.")
+            warnings.warn(f"Some of the {order} equal spline pieces have no sample points; knots placed at sample quantiles instead.", stacklevel=2)
         knots = np.unique(np.quantile(x, np.linspace(0., 1., order + 1)[1:-1]))  # Same number of points in every piece
         knots = knots[(knots > x[0]) & (knots < x[-1])]  # Interior knots only
         return LSQUnivariateSpline(x, y, knots, bbox=[wmin, wmax], k=k)
@@ -3119,7 +3151,8 @@ def _fit_continuum(
             Fluxes of the sample points.
 
         deleted : np.ndarray[bool]
-            Sample points deleted by the user (never used in the fit).
+            Mask of the sample points deleted by the user, which are never used
+            in the fit.
 
         function : str
             Continuum function (see '_fit_function').
@@ -3149,10 +3182,10 @@ def _fit_continuum(
             Continuum evaluated over 'wave'.
 
         rejected : np.ndarray[bool]
-            Sample points rejected by the iterations.
+            Mask of the sample points rejected during the iterations.
 
         rms : float
-            Rms of the residuals of the final fit (flux units).
+            Rms of the residuals of the final fit, in flux units.
 
     ------
     Raises
@@ -3162,20 +3195,22 @@ def _fit_continuum(
 
         ValueError
             If any input has an invalid value (arrays of different lengths,
-            unknown 'function', negative rejection limits or 'grow',
-            'order' or 'niterate' < 1), or there are fewer usable sample
-            points than free coefficients.
+            unknown 'function', negative rejection limits or 'grow', 'order' or
+            'niterate' < 1), or if there are fewer usable sample points than
+            free coefficients.
 
     -----
     Notes
     -----
         - Each iteration rejects the points with residuals below
-          -low_reject * rms or above high_reject * rms, plus the points within
-          'grow' sample points of them, and refits. It stops after 'niterate'
-          iterations, when no new points are rejected, or when too few points
-          would remain (with a warning). Rejected points stay rejected.
+          -low_reject * rms or above high_reject * rms, together with the
+          points within 'grow' sample points of them. The function is then refitted. The
+          procedure stops after 'niterate' iterations or when no new points are
+          rejected. It also stops, with a warning, when too few points would
+          remain. Rejected points remain rejected.
 
-        - The rms uses N - 1 degrees of freedom.
+        - The rms is computed with N - 1 degrees of freedom, where N is the
+          number of sample points used in the fit.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -3239,7 +3274,7 @@ def _fit_continuum(
         if not new.any():
             break  # Converged
         elif (good & ~new).sum() < ncoef:
-            warnings.warn("Rejection stopped: too few sample points would remain for the fit.")
+            warnings.warn("Rejection stopped: too few sample points would remain for the fit.", stacklevel=2)
             break
         #
         rejected |= new  # Rejected points stay rejected
@@ -3274,14 +3309,15 @@ def _pixel_mask(
             Mask of the sample points.
 
         pix_group : np.ndarray[int]
-            Index of the sample point of each pixel (-1 = pixel not sampled).
+            Index of the sample point of each pixel, or -1 for pixels not
+            sampled.
 
     -------
     Returns
     -------
         mask : np.ndarray[bool]
-            Mask of the pixels: the value of their sample point, False for
-            pixels not sampled.
+            Mask of the pixels. Each pixel takes the value of its sample point,
+            and pixels not sampled are False.
 
     ------
     Raises
@@ -3368,12 +3404,18 @@ def _output_spectrum(
     -----
     Notes
     -----
-        - Ratios where the continuum is <= 0 are set to NaN (with a warning).
+        - Ratios at pixels where the continuum is <= 0 are set to NaN, and a
+          warning is issued.
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     import numpy as np
     import warnings
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_bool, _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -3385,13 +3427,11 @@ def _output_spectrum(
     if pix_rej is not None:
         _check_array(pix_rej, "pix_rej", "Mask of the rejected pixels", kind="bool", size=flux.size)
     #
-    if not isinstance(output_type, str):
-        raise TypeError(f"Output spectrum type 'output_type' must be a string. Got {type(output_type).__name__}.")
-    elif output_type not in _OUTPUT_TYPES:
+    output_type = _check_string(output_type, "output_type", "Output spectrum type", allow_empty=True)  # Unknown types, including '', are rejected below
+    if output_type not in _OUTPUT_TYPES:
         raise ValueError(f"Output spectrum type 'output_type' must be one of {_OUTPUT_TYPES}. Got '{output_type}'.")
     #
-    if not isinstance(replace, bool):
-        raise TypeError(f"Replace flag 'replace' must be a boolean. Got {type(replace).__name__}.")
+    _check_bool(replace, "replace", "Replace flag")
 
 
     # ####################  COMPUTATION  ####################
@@ -3408,7 +3448,7 @@ def _output_spectrum(
     #
     bad = continuum <= 0  # The ratio is undefined or meaningless there
     if bad.any():
-        warnings.warn(f"Continuum <= 0 at {int(bad.sum())} pixel(s); ratio set to NaN there.")
+        warnings.warn(f"Continuum <= 0 at {int(bad.sum())} pixel(s); ratio set to NaN there.", stacklevel=2)
     with np.errstate(divide="ignore", invalid="ignore"):  # Divisions by zero are set to NaN just below
         output = data / continuum  # Normalized flux
     output[bad] = np.nan
@@ -3435,7 +3475,8 @@ class _ContinuumFit:
             Flux array (same length as 'wave').
 
         function : str
-            Continuum function (keyword-only, as the following arguments).
+            Continuum function. This argument and the following ones are
+            keyword-only.
 
         order : int
             Number of spline pieces, or number of polynomial terms.
@@ -3444,7 +3485,7 @@ class _ContinuumFit:
             Sample regions (see '_parse_sample').
 
         naverage : int
-            Pixels combined into each sample point.
+            Number of pixels combined into each sample point.
 
         low_reject : float
             Rejection limit below the fit, in rms units.
@@ -3462,19 +3503,19 @@ class _ContinuumFit:
             Output spectrum.
 
         replace : bool
-            Replace the rejected pixels by the fit before computing the
-            output.
+            If True, replace the rejected pixels with the fit before computing
+            the output.
 
     -----
     Notes
     -----
-        - 'mode' is 'auto' (fit to the sample points) or 'manual' (cubic
-          spline through clicked points); 'continuum' and 'result' always
-          come from the last successful fit of either mode.
+        - The attribute 'mode' is 'auto' for a fit to the sample points or
+          'manual' for a cubic spline through clicked points. In either mode,
+          'continuum' and 'result' always come from the last successful fit.
 
         - The parameters of the last successful automatic fit are stored in
-          'fit_info', so the status line and the header of the output file
-          describe the continuum actually shown / saved even if a later fit
+          'fit_info', so that the status line and the header of the output file
+          describe the continuum that is shown and saved, even if a later fit
           fails.
 
         - The output spectrum is written with 'writespec' (see '_save').
@@ -3520,7 +3561,8 @@ class _ContinuumFit:
                 Sample regions (see '_parse_sample').
 
             naverage : int
-                Pixels combined into each sample point (see '_sample_points').
+                Number of pixels combined into each sample point (see
+                '_sample_points').
 
             low_reject : float
                 Rejection limit below the fit, in rms units.
@@ -3538,8 +3580,8 @@ class _ContinuumFit:
                 Output spectrum (see '_output_spectrum').
 
             replace : bool
-                Replace the rejected pixels by the fit before computing the
-                output.
+                If True, replace the rejected pixels with the fit before
+                computing the output.
 
         -------
         Returns
@@ -3560,7 +3602,12 @@ class _ContinuumFit:
         """
 
         # ##########  MODULES & PACKAGES  ##########
+        # ##### PYTHON #####
         import numpy as np
+
+
+        # ##### PANORAMA #####
+        from ..units.units_support import _check_bool
 
 
         # ##########  INPUTS VALIDATION  ##########
@@ -3577,8 +3624,7 @@ class _ContinuumFit:
         #
         params = _check_fit_parameters(function, order, sample, naverage, low_reject, high_reject, niterate, grow, output_type)
         #
-        if not isinstance(replace, bool):
-            raise TypeError(f"Replace flag 'replace' must be a boolean. Got {type(replace).__name__}.")
+        _check_bool(replace, "replace", "Replace flag")
 
 
         # ##########  PARAMETERS  ##########
@@ -3638,7 +3684,7 @@ class _ContinuumFit:
                   self
         ) -> None:
         """
-        Recompute the sample points from the current regions; deleted points are forgotten.
+        Recompute the sample points from the current regions, discarding the record of deleted points.
 
         -------
         Returns
@@ -3678,7 +3724,7 @@ class _ContinuumFit:
                            w2 : float
         ) -> None:
         """
-        Add a sample region; the first one replaces the whole-spectrum sample ('*').
+        Add a sample region, the first of which replaces the whole-spectrum sample ('*').
 
         ----------
         Parameters
@@ -3758,8 +3804,8 @@ class _ContinuumFit:
         Raises
         ------
             ValueError
-                If the fit fails (e.g. too few sample points); the previous
-                continuum is kept.
+                If the fit fails (e.g. too few sample points), in which case
+                the previous continuum is kept.
         """
 
         # ##########  COMPUTATION  ##########
@@ -3789,7 +3835,7 @@ class _ContinuumFit:
                     y : np.ndarray[float]
         ) -> None:
         """
-        Set a manual continuum: cubic spline through the points (x, y).
+        Set a manual continuum defined by a cubic spline through the points (x, y).
 
         ----------
         Parameters
@@ -3820,9 +3866,11 @@ class _ContinuumFit:
         -----
         Notes
         -----
-            - Points with duplicated wavelengths: only the first one is used.
+            - For points with duplicated wavelengths, only the first point is
+              used.
 
-            - Outside the manual points the spline is extrapolated.
+            - The spline is extrapolated outside the range of the manual
+              points.
         """
 
         # ##########  MODULES & PACKAGES  ##########
@@ -3889,8 +3937,9 @@ class _ContinuumFit:
         Returns
         -------
             header : str
-                Header lines (without the '#' prefix): output type and
-                continuum fit. The column names are added by 'writespec'.
+                Header lines without the '#' prefix, which describe the output
+                type and the continuum fit. The column names are added by
+                'writespec'.
         """
 
         # ##########  COMPUTATION  ##########
@@ -3918,9 +3967,9 @@ class _ContinuumFit:
         Parameters
         ----------
             output_file : Path | None
-                Output file (in an existing directory, with an extension
-                supported by 'writespec'). If None, nothing is written (a
-                message is printed).
+                Output file, in an existing directory and with an extension
+                supported by 'writespec'. If None, nothing is written and a
+                message is printed.
 
         -------
         Returns
@@ -3988,16 +4037,17 @@ class _InteractiveNormalization:
             File written with 'w', or None (saving disabled).
 
         markrej : bool, optional
-            Mark the rejected sample points. Default is True.
+            If True, mark the rejected sample points. Default is True.
 
     -----
     Notes
     -----
         - The controls are listed in '_NORMSPEC_HELP' (printed with '?').
 
-        - Matplotlib's default keyboard shortcuts clash with the fitting keys
-          ('s' save, 'f' fullscreen, 'l' log scale, 'r' home...), so they
-          are disabled for this figure only; the toolbar buttons still work.
+        - Matplotlib's default keyboard shortcuts clash with the fitting keys,
+          e.g. 's' (save), 'f' (fullscreen), 'l' (log scale) and 'r' (home).
+          They are therefore disabled for this figure only, whereas the toolbar
+          buttons remain active.
     """
 
     # ####################  CONFIGURATION  ####################
@@ -4024,7 +4074,7 @@ class _InteractiveNormalization:
                 File written with 'w'. None disables saving.
 
             markrej : bool, optional
-                Mark the rejected sample points. Default is True.
+                If True, mark the rejected sample points. Default is True.
 
         -------
         Returns
@@ -4040,7 +4090,12 @@ class _InteractiveNormalization:
         """
 
         # ##########  MODULES & PACKAGES  ##########
+        # ##### PYTHON #####
         from pathlib import Path
+
+
+        # ##### PANORAMA #####
+        from ..units.units_support import _check_bool
 
 
         # ##########  INPUTS VALIDATION  ##########
@@ -4051,8 +4106,7 @@ class _InteractiveNormalization:
         if output_file is not None and not isinstance(output_file, Path):
             raise TypeError(f"Output file 'output_file' must be a pathlib.Path (already validated by 'normspec') or None. Got {type(output_file).__name__}.")
         #
-        if not isinstance(markrej, bool):
-            raise TypeError(f"Mark rejected points flag 'markrej' must be a boolean. Got {type(markrej).__name__}.")
+        _check_bool(markrej, "markrej", "Mark rejected points flag")
 
 
         # ##########  PARAMETERS  ##########
@@ -4070,7 +4124,7 @@ class _InteractiveNormalization:
              self
         ) -> None:
         """
-        Build the figure, do the initial fit and show the window.
+        Build the figure, perform the initial fit and show the window.
 
         -------
         Returns
@@ -4081,14 +4135,14 @@ class _InteractiveNormalization:
         -----
         Notes
         -----
-            - With blocking backends, it returns when the window is closed.
-              With non-blocking ones (e.g. Jupyter widgets) it returns at once
-              and the controls keep working: the figure holds a reference to
-              this object.
+            - With blocking backends, the method returns when the window is
+              closed. With non-blocking backends (e.g. Jupyter widgets), it
+              returns immediately and the controls remain active, because the
+              figure holds a reference to this object.
 
-            - With a non-interactive backend (e.g. Agg, inline) a
-              RuntimeWarning is issued, the initial automatic fit is shown
-              (if the backend displays figures) and the figure is closed.
+            - With a non-interactive backend (e.g. Agg or the inline backend),
+              a RuntimeWarning is issued. The initial automatic fit is shown if
+              the backend displays figures, and the figure is then closed.
         """
 
         # ##########  MODULES & PACKAGES  ##########
@@ -4181,7 +4235,7 @@ class _InteractiveNormalization:
                self
         ) -> None:
         """
-        Fit the continuum automatically (errors are printed, not raised) and redraw.
+        Fit the continuum automatically, printing errors instead of raising them, and redraw the figure.
 
         -------
         Returns
@@ -4263,7 +4317,7 @@ class _InteractiveNormalization:
                   event : MouseEvent
         ) -> None:
         """
-        Add a manual continuum point with a left-click in the upper panel (not while zooming / panning).
+        Add a manual continuum point with a left-click in the upper panel, except while zooming or panning.
 
         ----------
         Parameters
@@ -4459,14 +4513,14 @@ class _InteractiveNormalization:
                 Key press event ('d' or 'u') with the cursor position.
 
             delete : bool
-                True to delete the nearest kept point, False to undelete the
+                If True, delete the nearest kept point. If False, undelete the
                 nearest deleted point.
 
         -------
         Returns
         -------
             None
-                The deleted mask is updated and the continuum refitted.
+                The deleted mask is updated, and the continuum is refitted.
         """
 
         # ##########  MODULES & PACKAGES  ##########

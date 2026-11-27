@@ -1,19 +1,20 @@
 """
-Model atmosphere utilities for preparing and post-processing the runs of
-PRISMAS, the code that computes grids of synthetic spectra from model
-atmospheres ('prismas.py'), within the spectroscopic analysis of (massive)
-stars: selection of the model atmospheres of a grid, grid check of SPAMMS and
-renaming of the archives produced in HPC mode.
+Model atmosphere utilities for the preparation and post-processing of the runs
+of PRISMAS ('prismas.py') in the spectroscopic analysis of (massive) stars.
+PRISMAS is the code that computes grids of synthetic spectra from model
+atmospheres. This module selects the model atmospheres of a grid, runs the
+SPAMMS grid check, and renames the archives that PRISMAS produces in HPC
+(high-performance computing) mode.
 
 Conventions shared by every function in this module:
-    - Model grids are identified by the same codes as '--mode' in
-      'prismas.py' ('KC', 'KM', 'T'; case-insensitive), and the models by the
-      names (without file extension) listed in the catalogs distributed with
+    - Model grids are identified by the case-insensitive codes of '--mode'
+      in 'prismas.py' ('KC', 'KM', 'T'). Models are identified by their names
+      without file extension, as listed in the catalogs distributed with
       PANORAMA ('support/prismas/models_grids/').
     - Stellar parameters follow the PANORAMA units: 'teff' in K, 'logg' as
       log10(g / [cm s^-2]), 'met' as [M/H] in dex (Kurucz) or Z / Zsun
-      (TLUSTY), 'alpha' and 'carbon' in dex; parameters not defined for a
-      grid are NaN. Microturbulences are in km/s.
+      (TLUSTY), and 'alpha' and 'carbon' in dex. Parameters not defined for
+      a grid are NaN. Microturbulences are given in km/s.
     - Directory and file arguments are paths, given either as strings or as
       pathlib.Path objects, and are returned as pathlib.Path objects. Output
       directories are never created.
@@ -47,13 +48,13 @@ def find_models(
     Parameters
     ----------
         grid : str
-            Model atmosphere grid (same code as '--mode' in 'prismas.py';
-            case-insensitive): 'KC' (Kurucz-Castelli), 'KM'
+            Model atmosphere grid, identified by the case-insensitive code of
+            '--mode' in 'prismas.py': 'KC' (Kurucz-Castelli), 'KM'
             (Kurucz-Mészáros) or 'T' (TLUSTY OSTAR2002/BSTAR2006). See Notes.
 
         teff : int | float | list[float] | tuple[float | None, float | None] | None, optional
-            Effective temperature selection in K (values > 0). See Notes for
-            the accepted formats. Default is None (no filter).
+            Effective temperature selection in K (values > 0). The accepted
+            formats are described in Notes. Default is None (no filter).
 
         logg : int | float | list[float] | tuple[float | None, float | None] | None, optional
             Surface gravity selection, log10(g / [cm s^-2]). Default is None
@@ -64,40 +65,40 @@ def find_models(
             (values >= 0) for 'T'. Default is None (no filter).
 
         alpha : int | float | list[float] | tuple[float | None, float | None] | None, optional
-            Alpha enhancement [alpha/M] selection in dex. Only defined for
-            'KC' and 'KM'. Default is None (no filter).
+            Alpha enhancement [alpha/M] selection in dex. This criterion is
+            only defined for 'KC' and 'KM'. Default is None (no filter).
 
         carbon : int | float | list[float] | tuple[float | None, float | None] | None, optional
-            Carbon abundance [C/M] selection in dex. Only defined for 'KM'.
-            Default is None (no filter).
+            Carbon abundance [C/M] selection in dex. This criterion is only
+            defined for 'KM'. Default is None (no filter).
 
         modeldir : str | Path | None, optional
-            Existing directory where the model files are stored (same as
-            '--modeldir' in 'prismas.py'). If given, the files of the
-            selected models are located in it. Default is None (only the
-            catalog is searched).
+            Existing directory that stores the model files, equivalent to
+            '--modeldir' in 'prismas.py'. If it is given, the files of the
+            selected models are searched for in this directory. Default is None
+            (only the catalog is searched).
 
         recursive : bool, optional
-            If True, also search the subdirectories of 'modeldir'. Default is
-            False.
+            If True, also search the subdirectories of 'modeldir'.
+            Default is False.
 
         output_dir : str | Path | None, optional
-            Existing, writable directory, different from 'modeldir', where
-            the files of the selected models found complete in 'modeldir'
-            (every file of the grid, e.g. '.7', '.5' and '.nst' for 'T') are
-            copied; existing files with the same name are overwritten.
-            Requires 'modeldir'. Default is None (nothing copied).
+            Existing, writable directory, different from 'modeldir', to which
+            the complete models are copied. A model is complete when every file
+            of the grid (e.g. '.7', '.5' and '.nst' for 'T') is found in
+            'modeldir'. Existing files with the same name are overwritten. This
+            argument requires 'modeldir'. Default is None (nothing copied).
 
         output_file : str | Path | None, optional
             Path and filename of a text file where the names of the selected
             models (without file extension) are written, one per line. Its
-            directory must exist and an existing file is overwritten. Default
-            is None (no file written).
+            directory must exist, and an existing file is overwritten.
+            Default is None (no file written).
 
         verbose : bool, optional
-            If True, print a summary table of the selected models (the first
-            50 rows when more models are selected), with the file(s) of each
-            model found in 'modeldir' when it is given. Default is True.
+            If True, print a summary table of the selected models, limited to
+            the first 50 rows. When 'modeldir' is given, the table also lists
+            the file(s) of each model found in this directory. Default is True.
 
     -------
     Returns
@@ -108,8 +109,8 @@ def find_models(
             A list of dictionaries, each containing the following key-value
             pairs:
                 - 'model' : str
-                    Model name, without file extension (as listed in the
-                    catalog).
+                    Model name without file extension, as listed in the
+                    catalog.
 
                 - 'grid' : str
                     Model grid code ('KC', 'KM' or 'T').
@@ -135,10 +136,10 @@ def find_models(
                 - 'files' : list[Path]
                     Files of the model found in 'modeldir', in the order of
                     the extensions of the grid ('.dat' for 'KC', '.mod' for
-                    'KM', '.7', '.5' and '.nst' for 'T'). They are copied to
-                    'output_dir' only if every file of the model is found.
-                    [] if 'modeldir' is None or no file of the model is
-                    found.
+                    'KM', and '.7', '.5' and '.nst' for 'T'). They are copied
+                    to 'output_dir' only if every file of the model is found.
+                    The list is [] if 'modeldir' is None or if no file of the
+                    model is found.
 
     ------
     Raises
@@ -173,37 +174,40 @@ def find_models(
     Notes
     -----
         1. GRIDS AND CATALOGS
-            - The models are searched in the catalogs stored in
+            - The models are searched for in the catalogs stored in
               'support/prismas/models_grids/' ('KC_models.dat',
-              'KM_models.dat', 'T_OSTAR02+BSTAR06models.dat'), one model name
-              per line without file extension, and the stellar parameters are
-              decoded from the names:
+              'KM_models.dat', 'T_OSTAR02+BSTAR06models.dat'). Each catalog
+              lists one model name per line without file extension. The stellar
+              parameters are decoded from these names:
                 >>> 'KC' : 'm0.50t03500g0.0am05ak2odfnew'
                 >>> 'KM' : 'amm03cm03om03t10000g20v20'
                 >>> 'T'  : 'G30000g400v10' (OSTAR2002), 'BG20000g300v2' (BSTAR2006)
 
-            - Names that do not follow the naming of the grid are skipped
-              with a warning. For 'KC', an 'a' before 'k2' marks the
+            - Names that do not follow the naming convention of the grid are
+              skipped with a warning. For 'KC', an 'a' before 'k2' marks the
               alpha-enhanced models ([alpha/M] = +0.4). For 'KM', the
-              abundance codes ending in 3 or 8 are quarter steps ('m03' =
+              abundance codes ending in 3 or 8 denote quarter steps ('m03' =
               -0.25). For 'T', Z / Zsun is read from the composition letter
-              with the values of 'prismas.py' (e.g. 'G' = 1, 'V' = 0.032).
+              with the values adopted in 'prismas.py' (e.g. 'G' = 1, 'V' =
+              0.032).
 
             - Each catalog is read once per Python session and kept in
-              memory; the first 'KM' request (about 850000 models) takes a
-              few seconds.
+              memory. The first 'KM' request, which involves about 850000
+              models, takes a few seconds.
 
-            - The 'T' catalog lists BSTAR2006 from 15000 to 28000 K and
-              OSTAR2002 from 27500 to 55000 K: in the overlap of both subgrids
-              (27500-30000 K) the OSTAR2002 models are recommended, and only
-              the BSTAR2006 models at 28000 K are kept, as the upper node of
-              the interpolation for 27000 K < Teff < 27500 K (e.g. 27400 K is
-              interpolated between BSTAR2006 at 27000 and 28000 K, so that
-              the two subgrids are never mixed). The full listings of both
-              subgrids are only used for the figure of 'needed_models'.
+            - The 'T' catalog lists the BSTAR2006 models from 15000 to
+              28000 K and the OSTAR2002 models from 27500 to 55000 K. The
+              OSTAR2002 models are recommended in the overlap of both subgrids
+              (27500-30000 K). The only BSTAR2006 models kept in the overlap
+              are those at 28000 K, which serve as the upper node of the
+              interpolation for 27000 K < Teff < 27500 K. For example,
+              27400 K is interpolated between the BSTAR2006 models at 27000
+              and 28000 K, so that the two subgrids are never mixed. The full
+              listings of both subgrids are used only for the figure of
+              'needed_models'.
 
-            - New grids are added in '_grid_registry' (support module),
-              without changing this function.
+            - A new grid is added through an entry of '_grid_registry' in the
+              support module and requires no change to this function.
 
         2. SELECTION CRITERIA
             - Every criterion ('teff', 'logg', 'met', 'alpha', 'carbon')
@@ -214,32 +218,33 @@ def find_models(
                 >>> (25000, 35000)    : closed range [min, max].
                 >>> (None, 3.5)       : open range (any limit can be None).
 
-            - Comparisons use an absolute tolerance of 1e-6, so fractional
-              TLUSTY metallicities (0.032, 0.020, ...) can also be selected
-              with a range, e.g. met=(0.03, 0.04).
+            - Comparisons use an absolute tolerance of 1e-6, so that the
+              fractional TLUSTY metallicities (0.032, 0.020, ...) can also be
+              selected with a range, e.g. met=(0.03, 0.04).
 
         3. MODEL FILES
-            - The files of a model are its name followed by each extension
-              of the grid: '<model>.dat' for 'KC', '<model>.mod' for 'KM', and
-              '<model>.7', '<model>.5' and '<model>.nst' for 'T' (all needed
-              by 'prismas.py').
+            - The file names of a model consist of its name followed by each
+              extension of the grid: '<model>.dat' for 'KC', '<model>.mod' for
+              'KM', and '<model>.7', '<model>.5' and '<model>.nst' for 'T'.
+              'prismas.py' requires all of them.
 
-            - Only complete models (every file of the grid found in
-              'modeldir') are copied to 'output_dir'. Selected models with no
-              file in 'modeldir' keep 'files' = [], and TLUSTY models with
-              only some of their files keep the files found but are not
-              copied; each case is reported in a single warning.
+            - A model is complete when every file of the grid is found in
+              'modeldir', and only complete models are copied to 'output_dir'.
+              Selected models with no file in 'modeldir' keep 'files' = [].
+              TLUSTY models with only some of their files keep the files found
+              but are not copied. Each case is reported in a single warning.
 
             - With 'recursive', the subdirectories are visited in
-              alphabetical order; a file name found in more than one
-              directory is taken from the first one and reported in a single
-              warning, since all the files are copied to 'output_dir'.
+              alphabetical order. Because all the files are copied to the same
+              directory ('output_dir'), a file name found in more than one
+              directory is taken from the first directory visited. These
+              repeated file names are reported in a single warning.
 
         4. TYPICAL USE
-            - Select the models of a PRISMAS run and write the list of names
-              for the HTCondor submission file ('output_file'), or copy them
-              from the full grid to a working directory ('modeldir' +
-              'output_dir'):
+            - A typical use selects the models of a PRISMAS run and either
+              writes the list of names for the HTCondor submission file
+              ('output_file') or copies the models from the full grid to a
+              working directory ('modeldir' + 'output_dir'):
                 >>> models = find_models("T", teff=(25000, 35000), logg=(3.0, 4.0), met=1, output_file="T_run.dat")
 
     ----------
@@ -261,9 +266,9 @@ def find_models(
 
 
     # ##### PANORAMA #####
-    from .support.obs.obs_support import _check_bool
     from .support.prismas.prismas_support import _check_criterion, _check_directory, _check_grid, _format_value, _grid_registry, _locate_files, _PARAM_TOL, _passes, _read_catalog
     from .support.tex.tex_support import _check_output_file
+    from .support.units.units_support import _check_bool
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -444,30 +449,30 @@ def needed_models(
     Parameters
     ----------
         spamms_inputs : str | Path | list[str | Path]
-            SPAMMS input files: a directory (every '*.txt' file in it is
-            used, in alphabetical order), a single file, or a list of files
-            (a tuple is also accepted). The file names must be unique.
+            SPAMMS input files, given as a directory, a single file, or a list
+            (or tuple) of files. For a directory, every '*.txt' file in it is
+            used, in alphabetical order. The file names must be unique.
 
         spamms_dir : str | Path
-            Directory where the SPAMMS scripts ('spamms.py',
-            'spamms_disk.py', 'spamms_noreflec.py') are located; each input
-            file is run with the script that corresponds to its name (see
-            Notes). SPAMMS is run from this directory.
+            Directory that contains the SPAMMS scripts ('spamms.py',
+            'spamms_disk.py', 'spamms_noreflec.py'). SPAMMS is run from this
+            directory. Each input file is run with the script that corresponds
+            to its name (see Notes).
 
         grid : str
-            Model atmosphere grid (same code as '--mode' in 'prismas.py';
-            case-insensitive): 'KC', 'KM' or 'T'. See Notes.
+            Model atmosphere grid, identified by the case-insensitive code of
+            '--mode' in 'prismas.py': 'KC', 'KM' or 'T'. See Notes.
 
         output_name : str | Path, optional
-            Path and base name of the two output files,
-            '<output_name>_<grid>_tocompute.dat' (model atmospheres to
-            compute with PRISMAS) and '<output_name>_<grid>_missing.dat'
-            (needed grid entries, with their model, '-' if outside the grid
-            or 'dummy' for dummy entries), e.g. "results/HD_91316" ->
-            'results/HD_91316_T_tocompute.dat'. A file extension is removed
-            ("results/HD_91316.dat" gives the same names). Their directory
-            must exist and existing files are overwritten. See Notes.
-            Default is "spamms" (current directory).
+            Path and base name of the two output files. The file
+            '<output_name>_<grid>_tocompute.dat' lists the model atmospheres to
+            compute with PRISMAS. The file '<output_name>_<grid>_missing.dat'
+            lists the needed grid entries with their model, '-' if outside the
+            grid or 'dummy' for dummy entries. For example, "results/HD_91316"
+            -> 'results/HD_91316_T_tocompute.dat'. A file extension is removed,
+            so that "results/HD_91316.dat" gives the same names. The directory
+            of the files must exist, and existing files are overwritten. See
+            Notes. Default is "spamms" (current directory).
 
         show : bool, optional
             If True, display the figure with plt.show(). The figure is
@@ -475,9 +480,8 @@ def needed_models(
 
         verbose : bool, optional
             If True, print the progress of the SPAMMS runs, the SPAMMS
-            warnings and failures, and a summary; if False, the SPAMMS
-            warnings and failures are issued as Python warnings. Default is
-            True.
+            warnings and failures, and a summary. If False, issue the SPAMMS
+            warnings and failures as Python warnings. Default is True.
 
     -------
     Returns
@@ -496,15 +500,15 @@ def needed_models(
                     included.
 
                 - 'models' : list[dict]
-                    Needed grid entries whose model is in the grid (they can
-                    be computed with PRISMAS).
+                    Needed grid entries whose model is in the grid and can
+                    therefore be computed with PRISMAS.
                     A list of dictionaries, each containing the following
                     key-value pairs:
                         - 'name' : str
                             SPAMMS grid entry.
 
                         - 'model' : str
-                            Model atmosphere, without file extension (e.g.
+                            Model atmosphere without file extension (e.g.
                             'G30000g400v10').
 
                         - 'subgrid' : str
@@ -532,16 +536,16 @@ def needed_models(
                             Microturbulence of the synthesis in km/s.
 
                 - 'not_in_grid' : list[str]
-                    Entries without model atmosphere in the catalog of the
-                    grid (outside the grid).
+                    Entries without a model atmosphere in the catalog of the
+                    grid, i.e. outside the grid.
 
                 - 'dummy' : list[str]
-                    Dummy entries (disk patches of SPAMMS), neither plotted
-                    nor matched, but listed in 'missing_file'.
+                    Dummy entries (disk patches of SPAMMS), which are neither
+                    plotted nor matched but are listed in 'missing_file'.
 
                 - 'invalid' : list[str]
-                    Entries that do not follow the SPAMMS naming of the
-                    grid.
+                    Entries that do not follow the SPAMMS naming convention
+                    of the grid.
 
                 - 'tocompute_file' : Path
                     File with the model atmospheres to compute with PRISMAS
@@ -553,8 +557,8 @@ def needed_models(
                     dummy entries ('<output_name>_<grid>_missing.dat').
 
                 - 'fig' : Figure | None
-                    Figure of the needed entries on the grid (None if no
-                    entry is needed), to be saved e.g. with 'savefig_pkl'.
+                    Figure of the needed entries on the grid, or None if no
+                    entry is needed. It can be saved, e.g. with 'savefig_pkl'.
 
     ------
     Raises
@@ -584,8 +588,8 @@ def needed_models(
             read.
 
         RuntimeError
-            If SPAMMS fails for every input file (the message gives the
-            reason of each failure).
+            If SPAMMS fails for every input file. The message gives the
+            reason for each failure.
 
     -----
     Notes
@@ -604,25 +608,25 @@ def needed_models(
                 >>> '<output_name>_<grid>_tocompute.dat' : model atmospheres to compute with PRISMAS.
                 >>> '<output_name>_<grid>_missing.dat'   : needed grid entries and their models.
 
-            - '<output_name>_<grid>_tocompute.dat': the model atmospheres
-              (without extension) of the needed entries inside the grid, one
-              per line, alphabetically sorted and without duplicates or
-              header (e.g. the input of 'find_models' or of an HTCondor
-              submission).
+            - '<output_name>_<grid>_tocompute.dat' lists the model
+              atmospheres, without extension, of the needed entries inside
+              the grid. It contains one model per line, sorted alphabetically,
+              without duplicates and without a header. The file serves, e.g.,
+              as the input of an HTCondor submission.
 
-            - '<output_name>_<grid>_missing.dat': every needed entry inside
-              or outside the model atmosphere grid, including the dummy
-              entries, sorted by increasing Teff (then log g, composition and
-              microturbulence), one per line with two columns:
-              SPAMMS grid entry and model atmosphere (without extension), '-'
-              for the entries outside the grid or 'dummy' for the dummy
-              entries. Comment lines start with '#', so that the first column
-              can be read as a list of names.
+            - '<output_name>_<grid>_missing.dat' lists every needed entry,
+              inside or outside the model atmosphere grid, including the dummy
+              entries. The entries are sorted by increasing Teff and then by
+              log g, composition and microturbulence. Each line has two
+              columns: the SPAMMS grid entry and the model atmosphere without
+              extension, or '-' for the entries outside the grid and 'dummy'
+              for the dummy entries. Comment lines start with '#', so that the
+              first column can be read as a list of names.
 
-            - Invalid entries are in neither file (see 'invalid'), and dummy
-              entries are not in the '_tocompute.dat' file. Both files are
-              always written (empty, or with only the header, if no entry is
-              needed).
+            - Invalid entries appear in neither file (see 'invalid'), and dummy
+              entries do not appear in the '_tocompute.dat' file. Both files
+              are always written. If no entry is needed, they are empty or
+              contain only the header.
 
             - The last file extension of 'output_name' is removed (e.g.
               'HD_91316.dat' -> 'HD_91316', 'HD_91316.txt' -> 'HD_91316'), so
@@ -630,76 +634,81 @@ def needed_models(
               '_<grid>_missing.dat'.
 
         3. GRIDS AND ENTRY NAMES
-            - The SPAMMS grid entries of each grid are:
+            - The SPAMMS grid entries of each grid follow these patterns:
                 >>> 'T'  : 'T{teff}_G{logg}_Z{Z/Zsun}_V{vmic}'
                 >>> 'KC' : 'T{teff}_G{logg}_M[a]{±[M/H]}_V{vmic}' or 'T{teff}_G{logg}_M{±[M/H]}_a{±alpha}_V{vmic}'
                 >>> 'KM' : 'T{teff}_G{logg}_M{±[M/H]}_a{±alpha}_c{±carbon}_V{vmic}'
 
-            - Signed values are written 'm' (-) / 'p' (+). For 'KC', the
-              SPAMMS naming 'M[a]' means [alpha/M] = +0.4 with 'a' and 0
-              without it.
+            - Signed values are written with 'm' (-) / 'p' (+). For 'KC',
+              the SPAMMS naming 'M[a]' denotes [alpha/M] = +0.4 when 'a' is
+              present and 0 otherwise.
 
         4. SPAMMS
-            - The SPAMMS script is chosen from the name of each input file
-              (without extension, case-insensitive): 'spamms_disk.py' if it
-              ends in '_disk', 'spamms_noreflec.py' if it ends in 'noreflec',
-              and 'spamms.py' otherwise, all in 'spamms_dir'. Only the
-              scripts needed by the input files must exist.
+            - The SPAMMS script is chosen from the case-insensitive name of
+              each input file without extension: 'spamms_disk.py' if it ends
+              in '_disk', 'spamms_noreflec.py' if it ends in '_noreflec', and
+              'spamms.py' otherwise. All the scripts are located in
+              'spamms_dir', and only those needed by the input files must
+              exist.
 
-            - Each input file is run with the Python interpreter of the
-              current session as 'python <script> -i <input file> -c -n
-              <n_cores>' from 'spamms_dir', with every core allocated to the
-              process (all the cores of the computer, or only those assigned
-              to the job by HTCondor / Slurm); with '-c', SPAMMS only checks
-              the grid and prints the missing grid points. If the input file
-              is not in 'spamms_dir', it is copied there for the run and
-              always removed afterwards, also if SPAMMS fails or the run is
-              interrupted; an input file already there with the same content
-              is used and kept, and a different file with the same name is
-              never overwritten (that run fails).
+            - Each input file is run from 'spamms_dir' with the Python
+              interpreter of the current session as
+              'python <script> -i <input file> -c -n <n_cores>'. With '-c',
+              SPAMMS only checks the grid and prints the missing grid points.
+              The run uses every core allocated to the process, i.e. all the
+              cores of the computer or only those assigned to the job by
+              HTCondor / Slurm. An input file that is not in 'spamms_dir' is
+              copied there for the run and always removed afterwards, even if
+              SPAMMS fails or the run is interrupted. An input file already in
+              'spamms_dir' with the same content is used and kept. In contrast,
+              a different file with the same name is never overwritten, and
+              the run of that input file fails.
 
-            - The progress is printed as one line per input file (with the
-              number of missing grid points and of SPAMMS warnings). After
-              all the runs, the warnings printed by SPAMMS and the reason of
-              each failed run (exit status and last error line of SPAMMS) are
-              printed as aligned blocks with 'verbose', and issued as one
-              Python warning per input file otherwise. Failed input files are
-              skipped.
+            - The progress is printed as one line per input file, with the
+              number of missing grid points and of SPAMMS warnings. With
+              'verbose', the warnings printed by SPAMMS and the reason for each
+              failed run (exit status and last error line of SPAMMS) are
+              printed as aligned blocks after all the runs. Otherwise, they are
+              issued as one Python warning per input file. Failed input files
+              are skipped.
 
             - If SPAMMS fails for every input file, the RuntimeError lists
-              the reason of each failure (whatever 'verbose').
+              the reason for each failure, regardless of 'verbose'.
 
             - Entries with Teff = 0 or 1000 K are dummy entries (disk
-              patches), neither plotted nor matched, but listed in the
-              '_missing.dat' file with model 'dummy'.
+              patches). They are neither plotted nor matched but are listed
+              in the '_missing.dat' file with model 'dummy'.
 
         5. MODEL ATMOSPHERES
-            - The models are found with 'find_models' (same catalogs and
-              decoding), matching Teff, log g and the composition ([M/H],
-              [alpha/M] and, for 'KM', [C/M]; Z / Zsun for 'T') of each
-              entry.
+            - The models are found with 'find_models' by matching Teff, log g
+              and the composition ([M/H], [alpha/M] and, for 'KM', [C/M];
+              Z / Zsun for 'T') of each entry. 'find_models' uses the same
+              catalogs and decoding.
 
-            - TLUSTY: OSTAR2002 is used for Teff >= 27500 K (recommended in
-              the overlap of both subgrids, 27500-30000 K) and BSTAR2006
-              otherwise, falling back to the other subgrid when the model
-              only exists there. The exception is 28000 K, taken from
-              BSTAR2006: a Teff between 27000 and 27500 K is interpolated
-              between the BSTAR2006 models at 27000 and 28000 K, so that the
-              two subgrids are never mixed. From 27500 K the OSTAR2002 nodes
-              are used (e.g. 28500 K between 27500 and 30000 K), so SPAMMS
+            - For TLUSTY, OSTAR2002 is used for Teff >= 27500 K because it is
+              recommended in the overlap of both subgrids (27500-30000 K).
+              BSTAR2006 is used otherwise. When the model exists only in the
+              other subgrid, that subgrid is used instead. The exception is
+              28000 K, which is taken from BSTAR2006. Thus, a Teff between
+              27000 and 27500 K is interpolated between the BSTAR2006 models at
+              27000 and 28000 K, so that the two subgrids are never mixed.
+              From 27500 K onward, the OSTAR2002 nodes are used (e.g. 28500 K
+              is interpolated between 27500 and 30000 K). Therefore, SPAMMS
               never requests 29000 K, which is not in the selection catalog.
 
         6. FIGURE
-            - Grid nodes and needed entries (black crosses in the grid, red
-              circled crosses outside it, both larger than the nodes), with
-              reversed axes (hot / low gravity to the left / top) and the
-              legend above the axes. For 'T', the nodes are read from the full
-              OSTAR2002 and BSTAR2006 listings ('T_OSTAR02_models.dat' and
-              'T_BSTAR06_models.dat'), which also contain the BSTAR2006
-              models at 29000 and 30000 K, the only ones missing from the
-              catalog used for the selection; for Kurucz, from the catalog of
-              the grid. The figure is returned open, so that it can be saved
-              with 'savefig_pkl'.
+            - The figure shows the grid nodes and the needed entries. The
+              needed entries are drawn with markers larger than the nodes:
+              black crosses inside the grid and red circled crosses outside it.
+              The axes are reversed (hot / low gravity to the left / top), and
+              the legend is placed above the axes. For 'T', the nodes are read
+              from the full OSTAR2002 and BSTAR2006 listings
+              ('T_OSTAR02_models.dat' and 'T_BSTAR06_models.dat'). These
+              listings also contain the BSTAR2006 models at 29000 and 30000 K,
+              which are the only models missing from the selection catalog. For
+              Kurucz, the nodes are read from the catalog of the grid. The
+              figure is returned open, so that it can be saved with
+              'savefig_pkl'.
 
     ----------
     References
@@ -721,9 +730,9 @@ def needed_models(
 
 
     # ##### PANORAMA #####
-    from .support.obs.obs_support import _check_bool
     from .support.prismas.prismas_support import _allocated_cores, _check_directory, _check_grid, _decode_spamms, _DUMMY_TEFF, _grid_registry, _match_key, _message_block, _PARAM_TOL, _plot_needed_models, _run_spamms, _short_list, _sort_key, _SPAMMS_SCRIPTS
-    from .support.tex.tex_support import _check_input_file, _check_output_file
+    from .support.tex.tex_support import _check_input_file, _check_output_file, _check_path
+    from .support.units.units_support import _check_bool
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -758,9 +767,8 @@ def needed_models(
     grid      = _check_grid(grid)
     grid_info = _grid_registry()[grid]
     #
-    if not isinstance(output_name, (str, os.PathLike)):
-        raise TypeError(f"Output base name 'output_name' must be a path (str or pathlib.Path) without the '_<grid>_tocompute.dat' ending. Got {type(output_name).__name__}.")
-    elif not os.fspath(output_name).strip() or not Path(output_name).name or os.fspath(output_name).endswith(("/", os.sep)):
+    _check_path(output_name, "output_name", "Output base name", " without the '_<grid>_tocompute.dat' ending")
+    if not os.fspath(output_name).strip() or not Path(output_name).name or os.fspath(output_name).endswith(("/", os.sep)):
         raise ValueError(f"Output base name 'output_name' must contain a file name (e.g. 'results/HD_91316'). Got '{output_name}'.")
     output_base    = Path(output_name).with_suffix('')  # 'HD_91316.dat' -> 'HD_91316'
     tocompute_file = _check_output_file(Path(f"{output_base}_{grid}_tocompute.dat"))
@@ -972,21 +980,21 @@ def rename_tars(
     Parameters
     ----------
         tardir : str | Path
-            Directory where the '.tar.gz' archives of HPC mode are stored
-            (the '--numpydir' used in 'prismas.py').
+            Directory that stores the '.tar.gz' archives of HPC mode, i.e.
+            the '--numpydir' used in 'prismas.py'.
 
         grid : str
-            Model atmosphere grid (same code as '--mode' in 'prismas.py';
-            case-insensitive): 'KC', 'KM' or 'T'.
+            Model atmosphere grid, identified by the case-insensitive code of
+            '--mode' in 'prismas.py': 'KC', 'KM' or 'T'.
 
         vmic : int | float
-            Microturbulence of the synthesis in km/s (the single value passed
-            to '--vmic' in 'prismas.py'), >= 0. Only its integer part is
+            Microturbulence of the synthesis in km/s (>= 0), i.e. the single
+            value passed to '--vmic' in 'prismas.py'. Only its integer part is
             used in the names, as in 'prismas.py'.
 
         recursive : bool, optional
-            If True, also search the subdirectories of 'tardir'. Default is
-            False.
+            If True, also search the subdirectories of 'tardir'.
+            Default is False.
 
         output_dir : str | Path | None, optional
             Existing directory, different from 'tardir', where the renamed
@@ -995,35 +1003,36 @@ def rename_tars(
 
         rename_content : bool, optional
             If True, rewrite the archive so that the inner folder and '.npy'
-            files are renamed too. If False, only the '.tar.gz' file is
-            renamed (fast, but its content keeps the HPC names). Default is
-            True.
+            files are also renamed. If False, only the '.tar.gz' file is
+            renamed, which is fast but leaves the HPC names in its content.
+            Default is True.
 
         keep_original : bool, optional
             If True, keep the original HPC archive after renaming. If False,
-            it is removed once the renamed archive has been written. Default
-            is False.
+            it is removed once the renamed archive has been written.
+            Default is False.
 
         overwrite : bool, optional
-            If True, overwrite a renamed archive that already exists. If
-            False, the archive is not renamed. Default is False.
+            If True, overwrite a renamed archive that already exists. If False,
+            the archive is not renamed when its target exists.
+            Default is False.
 
         dry_run : bool, optional
             If True, only report the renaming that would be done, without
             touching any file. Default is False.
 
         ncores : int | None, optional
-            Number of archives processed in parallel (threads), >= 1. See
-            Notes. Default is None (self-tuned).
+            Number of archives processed in parallel threads (>= 1). See Notes.
+            Default is None (self-tuned).
 
     -------
     Returns
     -------
         archives : list[dict]
-            Archives of the grid found in 'tardir' (HPC names and names
-            already of modes 0 / 1), sorted by (teff, logg, met, alpha,
-            carbon). A summary table is also printed (sources relative to
-            'tardir').
+            Archives of the grid found in 'tardir', with HPC names or with
+            names already in the format of modes 0 / 1, sorted by (teff,
+            logg, met, alpha, carbon). The function also prints a summary
+            table, with the sources given relative to 'tardir'.
             A list of dictionaries, each containing the following key-value
             pairs:
                 - 'source' : Path
@@ -1093,7 +1102,7 @@ def rename_tars(
                 >>> 'KM' : 'amm03cm03om03t10000g20v20.tar.gz'
                 >>> 'T'  : 'G30000g400v10.tar.gz' / 'BG20000g300v2.tar.gz'
 
-            - In modes 0 / 1 the name is built from the stellar parameters,
+            - In modes 0 / 1, the name is built from the stellar parameters,
               with signed values written as 'm' (-) / 'p' (+):
                 >>> 'KC' : 'T{teff}_G{logg}_M{±[M/H]}_a{±alpha}_V{vmic}.tar.gz'
                 >>> 'KM' : 'T{teff}_G{logg}_M{±[M/H]}_a{±alpha}_c{±carbon}_V{vmic}.tar.gz'
@@ -1101,60 +1110,63 @@ def rename_tars(
               e.g. 'T49000_G4.50_Mm0.500_ap0.400_V2.tar.gz'.
 
             - The HPC names are decoded with the same decoders as the model
-              catalogs ('find_models'), and the names of modes 0 / 1 (the
-              same format as the SPAMMS grid entries) with those of
-              'needed_models'. Archives that follow neither naming of the
-              grid are ignored.
+              catalogs ('find_models'). The names of modes 0 / 1, which have
+              the same format as the SPAMMS grid entries, are decoded with
+              the decoders of 'needed_models'. Archives that follow neither
+              naming convention of the grid are ignored.
 
             - TLUSTY archives of different subgrids with the same Teff, log g
               and Z / Zsun (e.g. 'G30000g300v10' and 'BG30000g300v2', in the
-              overlap of OSTAR2002 and BSTAR2006) would get the same name of
-              modes 0 / 1. Both are kept: a warning is issued and the subgrid
-              tag is appended to each name, e.g.
+              overlap of OSTAR2002 and BSTAR2006) would receive the same name
+              of modes 0 / 1. In this case, both archives are kept, a warning
+              is issued, and the subgrid tag is appended to each name, e.g.
               'T30000_G3.00_Z1.000_V10_OSTAR02.tar.gz' and
-              'T30000_G3.00_Z1.000_V10_BSTAR06.tar.gz' ('reason' gives the
-              other archive). Archives of the same subgrid with the same
-              target (e.g. the same file in two subdirectories with
-              'recursive') are 'skipped', keeping the first one.
+              'T30000_G3.00_Z1.000_V10_BSTAR06.tar.gz'. The 'reason' of each
+              archive names the other archive. Archives of the same subgrid
+              with the same target (e.g. the same file in two subdirectories
+              with 'recursive') are 'skipped', and the first one is kept.
 
         2. MICROTURBULENCE
-            - The microturbulence cannot be recovered from the HPC names (in
-              TLUSTY names, 'v' is the microturbulence of the model
-              atmosphere, not of the synthesis), so it is a required input.
+            - The microturbulence of the synthesis cannot be recovered from the
+              HPC names. In TLUSTY names, 'v' gives the microturbulence of the
+              model atmosphere, not that of the synthesis. Therefore, 'vmic' is
+              a required input.
 
-            - '--opt 2' admits a single microturbulence per run, so every
-              archive in 'tardir' is assumed to share it.
+            - '--opt 2' admits a single microturbulence per run. Therefore, all
+              the archives in 'tardir' are assumed to share the same value.
 
         3. CONTENT
-            - Each archive contains a folder and five '.npy' files carrying
-              the HPC name ('{name}/{name}_wave.npy', ...). With
-              'rename_content' = True they are renamed too, so the result is
-              identical to a mode 0 / 1 output.
+            - Each archive contains a folder and five '.npy' files whose names
+              contain the HPC name ('{name}/{name}_wave.npy', ...). With
+              'rename_content' = True, they are also renamed, so that the
+              result is identical to an output of modes 0 / 1.
 
-            - The rewrite is streamed member by member (nothing is extracted
-              to disk), written to a temporary '.part' file and moved into
-              place only when complete. The whole gzip stream is read, so its
-              CRC is checked: a corrupted or truncated archive (e.g. a killed
-              HTCondor job) is reported as 'error' and never replaces
-              anything.
+            - The rewrite is streamed member by member, without extracting
+              anything to disk. It is written to a temporary '.part' file and
+              moved into place only when complete. Because the whole gzip
+              stream is read, its CRC (cyclic redundancy check) is verified.
+              Thus, a corrupted or truncated archive (e.g. from a killed
+              HTCondor job) is reported as 'error' and never replaces any file.
 
         4. PERFORMANCE
-            - The gzip layer uses ISA-L (package 'isal', a required
-              dependency), which compresses much faster than zlib, so disk /
-              network I/O usually becomes the limiting factor.
+            - The gzip layer uses ISA-L through the package 'isal', a required
+              dependency. ISA-L compresses substantially faster than zlib.
+              Therefore, disk or network I/O usually becomes the limiting
+              factor.
 
-            - The archives are processed in parallel threads (ISA-L and zlib
-              release the GIL). With 'ncores' = None the number of threads
-              tunes itself: it starts at 2 and doubles while the throughput
-              improves by >= 10 %, up to the cores allocated to the process
-              (CPU affinity, 'SLURM_CPUS_PER_TASK' / 'OMP_NUM_THREADS'). An
-              integer fixes it (e.g. 1 for a serial run).
+            - The archives are processed in parallel threads, since ISA-L and
+              zlib release the global interpreter lock (GIL) of Python. With
+              'ncores' = None, the number of threads is tuned automatically. It
+              starts at 2 and doubles while the throughput improves by >= 10 %,
+              up to the number of cores allocated to the process (CPU affinity,
+              'SLURM_CPUS_PER_TASK' / 'OMP_NUM_THREADS'). An integer value
+              fixes the number of threads (e.g. 1 for a serial run).
 
         5. RE-RUNS
-            - Archives already named as in modes 0 / 1 (also with a subgrid
-              tag) are reported as 'done', so the function can safely be run
-              several times on the same directory. Temporary '.part' files
-              are never listed.
+            - Archives already named as in modes 0 / 1, with or without a
+              subgrid tag, are reported as 'done'. Therefore, the function
+              can safely be run several times on the same directory.
+              Temporary '.part' files are never listed.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -1166,9 +1178,8 @@ def rename_tars(
 
 
     # ##### PANORAMA #####
-    from .support.obs.obs_support import _check_bool
     from .support.prismas.prismas_support import _archive_name, _check_directory, _check_grid, _check_ncores, _decode_model, _decode_spamms, _format_value, _grid_registry, _rename_archive, _run_parallel, _sort_key
-    from .support.units.units_support import _check_real
+    from .support.units.units_support import _check_bool, _check_real
 
 
     # ####################  INPUTS VALIDATION  ####################

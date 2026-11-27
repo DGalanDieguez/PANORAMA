@@ -1,30 +1,32 @@
 """
-Internal helpers of the 'prismas' module: registry of the supported model
-atmosphere grids, validation of the arguments shared by the public functions,
-reading of the model catalogs distributed with PANORAMA, decoding of the
-stellar parameters from the model, SPAMMS and archive names, selection of the
-models ('find_models'), SPAMMS grid check and figure ('needed_models'), model
-file search, and parallel renaming of the PRISMAS archives ('rename_tars').
+Internal helpers of the 'prismas' module. They provide the registry of the
+supported model atmosphere grids and the validation of the arguments shared by
+the public functions. They also read the model catalogs distributed with
+PANORAMA and decode the stellar parameters from the model, SPAMMS and archive
+names. Finally, they implement the selection of the models ('find_models'), the
+SPAMMS grid check and figure ('needed_models'), the model file search, and the
+parallel renaming of the PRISMAS archives ('rename_tars').
 
 Conventions shared by every function in this module:
-    - Functions and constants are private (leading underscore); they are used
-      by the public functions of 'panorama.prismas' and are not exposed at
-      the package level.
+    - Functions and constants are private (leading underscore). They are used
+      by the public functions of 'panorama.prismas' and are not exposed at the
+      package level.
     - Every grid is described by one entry of '_grid_registry' (catalogs,
       model and SPAMMS naming patterns, decoders, criteria and file
-      extensions); adding a grid only requires its decoders, a registry entry
+      extensions). Adding a grid only requires its decoders, a registry entry
       and its catalog files in 'support/prismas/models_grids/'.
-    - Model names are given without file extension; the files of a model are
-      the model name followed by each extension of its grid.
+    - Model names are given without file extension, and the file names of a
+      model consist of the model name followed by each extension of its grid.
     - Stellar parameters are Python floats (NumPy arrays for whole catalogs):
       'teff' in K, 'logg' as log10(g / [cm s^-2]), 'met' as [M/H] in dex
-      (Kurucz) or Z / Zsun (TLUSTY), 'alpha' and 'carbon' in dex; parameters
-      not defined for a grid are NaN. Microturbulences are in km/s.
-    - Scalar real arguments are validated with '_check_real'
-      ('support/units/units_support.py'), boolean flags with '_check_bool'
-      ('support/obs/obs_support.py') and files with '_check_input_file'
-      ('support/tex/tex_support.py'): these helpers are shared with the other
-      modules instead of being duplicated here.
+      (Kurucz) or Z / Zsun (TLUSTY), and 'alpha' and 'carbon' in dex.
+      Parameters not defined for a grid are NaN. Microturbulences are given
+      in km/s.
+    - Scalar arguments are validated with the shared helpers '_check_real',
+      '_check_integer' and '_check_bool' ('support/units/units_support.py'),
+      and paths and files with '_check_path', '_check_input_file' and
+      '_check_output_file' ('support/tex/tex_support.py'). These checks are
+      never rewritten inline.
     - All functions validate their inputs before computing.
 """
 
@@ -37,8 +39,8 @@ from __future__ import annotations
 # ####################  MODULES & PACKAGES  ####################
 """
 - functools is imported at module level because '_km_value' is decorated with
-  functools.lru_cache, which must exist when the function is defined (it
-  cannot be imported inside a function)
+  functools.lru_cache, which must exist when the function is defined;
+  therefore, it cannot be imported inside a function
 """
 import functools
 
@@ -63,15 +65,16 @@ _PARAM_TOL = 1e-6
 
 # ####################  SPAMMS  ####################
 """
-- SPAMMS script of each input file, keyed by the ending of the input file name
-  without extension (case-insensitive; tried in this order, '' matches any
-  other file), and sentence that precedes the list of missing grid points
-  in the output of 'spamms.py -c'
+- SPAMMS script of each input file, keyed by the case-insensitive ending of
+  the input file name without extension. The endings are tried in this
+  order, and '' matches any other file
+- Sentence that precedes the list of missing grid points in the output of
+  'spamms.py -c'
 """
 _SPAMMS_SCRIPTS = {
-                   '_disk'    : "spamms_disk.py",
-                   'noreflec' : "spamms_noreflec.py",
-                   ''         : "spamms.py",
+                   '_disk'     : "spamms_disk.py",
+                   '_noreflec' : "spamms_noreflec.py",
+                   ''          : "spamms.py",
                   }
 _SPAMMS_PHRASE  = "The missing grid points are:"
 
@@ -116,12 +119,12 @@ def _grid_registry(
 
                 - 'catalogs' : tuple[str, ...]
                     File names of the model catalogs of the grid, stored in
-                    'support/prismas/models_grids/'; they are read in this
+                    'support/prismas/models_grids/'. They are read in this
                     order and merged.
 
                 - 'pattern' : str
-                    Regular expression that a model name (without extension)
-                    must match (used with re.search); its named groups are
+                    Regular expression, used with re.search, that a model
+                    name without extension must match. Its named groups are
                     read by 'decoder'.
 
                 - 'decoder' : Callable[[re.Match], dict | None]
@@ -130,7 +133,7 @@ def _grid_registry(
                     name is not a model of the grid.
 
                 - 'params' : tuple[str, ...]
-                    Selection criteria defined for the grid (subset of
+                    Selection criteria defined for the grid (a subset of
                     'teff', 'logg', 'met', 'alpha', 'carbon').
 
                 - 'met_label' : str
@@ -145,16 +148,17 @@ def _grid_registry(
                     ('non-negative' for Z / Zsun; None for [M/H]).
 
                 - 'extensions' : tuple[str, ...]
-                    File extensions of a model, in the order in which its
-                    files are listed: the files of a model are its name
-                    followed by each extension. The first one is the file
-                    passed to '--model' in 'prismas.py'. They are also
-                    removed from the catalog names that include them.
+                    File extensions of a model, in the order in which its files
+                    are listed. The file names of a model consist of its name
+                    followed by each extension. The first extension corresponds
+                    to the file passed to '--model' in 'prismas.py'. The
+                    extensions are also removed from the catalog names that
+                    include them.
 
                 - 'spamms_pattern' : str
-                    Regular expression of the SPAMMS grid-entry names of the
-                    grid (used with re.search); its named groups are read by
-                    'spamms_decoder'.
+                    Regular expression, used with re.search, of the SPAMMS
+                    grid-entry names of the grid. Its named groups are read
+                    by 'spamms_decoder'.
 
                 - 'spamms_decoder' : Callable[[re.Match], dict]
                     Function that converts the match into the stellar
@@ -178,24 +182,25 @@ def _grid_registry(
                     A dictionary keyed by subgrid name (e.g. 'OSTAR2002');
                     each value is the tag appended by 'rename_tars' to the
                     name of an archive (e.g. '_OSTAR02') when archives of
-                    different subgrids would get the same name. None for
-                    grids without subgrids.
+                    different subgrids would receive the same name. The value
+                    is None for grids without subgrids.
 
                 - 'plot_catalogs' : dict[str, str] | None
                     A dictionary keyed by legend label; each value is the
                     file name of a catalog (in 'support/prismas/models_grids/')
                     whose nodes are drawn as one series by
-                    '_plot_needed_models'. Only used for the figure. None to
-                    draw the nodes of 'catalogs', one series per subgrid.
+                    '_plot_needed_models'. This entry is only used for the
+                    figure. If it is None, the nodes of 'catalogs' are drawn
+                    as one series per subgrid.
 
     -----
     Notes
     -----
         1. ADDING A GRID
-            - Write the decoders of the model and SPAMMS names (same
-              signatures and keys as '_decode_kc' and '_spamms_kc'), add an
-              entry to the dictionary below and store its catalog files (one
-              model name per line, without extension) in
+            - To add a grid, write the decoders of the model and SPAMMS names
+              (same signatures and keys as '_decode_kc' and '_spamms_kc').
+              Then, add an entry to the dictionary below and store the catalog
+              files of the grid (one model name per line, without extension) in
               'support/prismas/models_grids/'. 'find_models', 'needed_models'
               and 'rename_tars' need no other change.
 
@@ -214,9 +219,9 @@ def _grid_registry(
               'T30000_G4.00_Z1.000_V10').
 
         3. REGISTRY
-            - The registry is built at every call (it refers to the decoders,
-              defined below in this module); callers that need it in a loop
-              read it once before the loop.
+            - The registry is built at every call, since it refers to the
+              decoders defined below in this module. Callers that need it in
+              a loop read it once before the loop.
     """
 
     # ####################  OUTPUT  ####################
@@ -306,8 +311,8 @@ def _check_grid(
     Returns
     -------
         grid : str
-            The grid code without surrounding spaces and in upper case, a key
-            of '_grid_registry'.
+            The grid code in upper case and without surrounding spaces, which
+            is a key of '_grid_registry'.
 
     ------
     Raises
@@ -321,14 +326,19 @@ def _check_grid(
     -----
     Notes
     -----
-        - Shared by every function of 'prismas' that receives a grid, so that
-          the same argument gives the same error messages.
+        - The function is shared by every function of 'prismas' that
+          receives a grid, so that the same argument gives the same error
+          messages.
     """
+
+    # ####################  MODULES & PACKAGES  ####################
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_string
+
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(grid, str):
-        raise TypeError(f"Model grid 'grid' must be a string (e.g. 'KC', 'KM' or 'T'). Got {type(grid).__name__}.")
+    grid = _check_string(grid, "grid", "Model grid", " (e.g. 'KC', 'KM' or 'T')", allow_empty=True)  # Unknown codes, including '', are rejected below
 
 
     # ####################  COMPUTATION  ####################
@@ -381,8 +391,8 @@ def _check_directory(
             If True, the directory must be writable. Default is False.
 
         allow_none : bool, optional
-            If True, None is accepted and returned unchanged (optional
-            arguments). Default is False.
+            If True, None is accepted and returned unchanged, as required for
+            optional arguments. Default is False.
 
     -------
     Returns
@@ -415,10 +425,11 @@ def _check_directory(
     -----
     Notes
     -----
-        - Shared by 'find_models' ('modeldir', 'output_dir'), 'needed_models'
-          ('spamms_dir'), 'rename_tars' ('tardir', 'output_dir'),
-          '_locate_files' and '_run_spamms', so that the same argument gives
-          the same error messages. Directories are never created.
+        - The function is shared by 'find_models' ('modeldir',
+          'output_dir'), 'needed_models' ('spamms_dir'), 'rename_tars'
+          ('tardir', 'output_dir'), '_locate_files' and '_run_spamms', and by
+          'panorama.obs.fits_catalog' ('folder'), so that the same argument
+          gives the same error messages. Directories are never created.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -428,16 +439,14 @@ def _check_directory(
 
 
     # ##### PANORAMA #####
-    from ..obs.obs_support import _check_bool
+    from ..tex.tex_support import _check_path
+    from ..units.units_support import _check_bool, _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
     for arg_name, arg_value in (("name", name), ("label", label), ("kind", kind)):
-        if not isinstance(arg_value, str):
-            raise TypeError(f"Error-message text '{arg_name}' must be a string. Got {type(arg_value).__name__}.")
-        elif not arg_value.strip():
-            raise ValueError(f"Error-message text '{arg_name}' must be a non-empty string. Got '{arg_value}'.")
+        _check_string(arg_value, arg_name, "Error-message text")
     #
     readable = _check_bool(readable, "readable", "Read permission flag")
     #
@@ -449,9 +458,7 @@ def _check_directory(
     # ####################  COMPUTATION  ####################
     if directory is None and allow_none:  # Optional argument not given
         return None
-    elif not isinstance(directory, (str, os.PathLike)):
-        none_text = " or None" if allow_none else ''
-        raise TypeError(f"{label} '{name}' must be a path (str or pathlib.Path) to a directory{none_text}. Got {type(directory).__name__}.")
+    directory = _check_path(directory, name, label, " to a directory", allow_none)
     directory = Path(directory)
     if not directory.exists():
         raise FileNotFoundError(f"{label} not found: '{directory}'.")
@@ -501,22 +508,20 @@ def _check_ncores(
     -----
     Notes
     -----
-        - Shared by 'rename_tars' and '_run_parallel', so that the same
-          argument gives the same error messages.
+        - The function is shared by 'rename_tars' and '_run_parallel', so
+          that the same argument gives the same error messages.
     """
 
     # ####################  MODULES & PACKAGES  ####################
-    import numbers
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_integer
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
     if ncores is None:  # Self-tuned
         return None
-    elif not isinstance(ncores, numbers.Integral) or isinstance(ncores, bool):
-        raise TypeError(f"Number of parallel workers 'ncores' must be an integer or None (self-tuned). Got {type(ncores).__name__}.")
-    elif ncores < 1:
-        raise ValueError(f"Number of parallel workers 'ncores' must be >= 1. Got {ncores}.")
+    ncores = _check_integer(ncores, "ncores", "Number of parallel workers", "None for self-tuned", "positive")
 
 
     # ####################  OUTPUT  ####################
@@ -541,8 +546,8 @@ def _read_catalog(
     Parameters
     ----------
         grid : str
-            Model grid code, a key of '_grid_registry' (e.g. 'KC', 'KM',
-            'T'; case-insensitive).
+            Case-insensitive model grid code, a key of '_grid_registry' (e.g.
+            'KC', 'KM', 'T').
 
         catalogs : tuple[str, ...] | None, optional
             File names of the catalogs to read, stored in
@@ -554,7 +559,7 @@ def _read_catalog(
     Returns
     -------
         catalog : dict[str, tuple | np.ndarray]
-            Decoded models, in the order of the catalog files; every column
+            Decoded models, in the order of the catalog files. Every column
             has one element per model.
             A dictionary containing the following key-value pairs:
                 - 'model' : tuple[str, ...]
@@ -610,28 +615,28 @@ def _read_catalog(
     Notes
     -----
         1. READING
-            - The names are read with '_read_object_names' (support of
-              'tex'): lines starting with '#' and empty lines are ignored,
-              and only the first whitespace-separated column is read. A file
-              extension of the grid at the end of a name (e.g.
-              'm0.50t03500g0.0am05k2odfnew.dat') is removed, so catalogs with
-              or without extensions are accepted.
+            - The names are read with '_read_object_names' (support of 'tex').
+              Lines starting with '#' and empty lines are ignored, and only the
+              first whitespace-separated column is read. A file extension of
+              the grid at the end of a name (e.g.
+              'm0.50t03500g0.0am05k2odfnew.dat') is removed, so that catalogs
+              with or without extensions are accepted.
 
-            - Names that do not follow the naming of the grid, and repeated
-              names (also across the catalog files of a grid), are skipped
-              with a single warning each.
+            - Names that do not follow the naming convention of the grid and
+              repeated names, also across the catalog files of a grid, are
+              skipped with a single warning each.
 
             - The names are decoded with the pattern and decoder of the grid
-              in '_grid_registry', as in '_decode_model', but with the
-              pattern compiled and the registry read only once (the 'KM'
-              catalog has about 850000 names).
+              in '_grid_registry', as in '_decode_model'. However, the
+              pattern is compiled and the registry is read only once, because
+              the 'KM' catalog has about 850000 names.
 
         2. CACHE
-            - The decoded catalog is kept in '_CATALOG_CACHE' (keyed by grid
-              and catalog files), so each catalog file is read once per
-              Python session; the arrays are read-only so that the cache
-              cannot be modified by mistake. Restart the session after
-              changing a catalog file.
+            - The decoded catalog is kept in '_CATALOG_CACHE', keyed by grid
+              and catalog files, so that each catalog file is read once per
+              Python session. The arrays are read-only, so that the cache
+              cannot be modified by mistake. The session must be restarted
+              after a catalog file is changed.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -644,6 +649,7 @@ def _read_catalog(
 
     # ##### PANORAMA #####
     from ..tex.tex_support import _check_input_file, _read_object_names
+    from ..units.units_support import _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -657,11 +663,8 @@ def _read_catalog(
         raise TypeError(f"Catalog file names 'catalogs' must be a tuple of strings or None. Got {type(catalogs).__name__}.")
     elif len(catalogs) == 0:
         raise ValueError("Catalog file names 'catalogs' must contain at least one file name. Got an empty tuple.")
-    for file_name in catalogs:
-        if not isinstance(file_name, str):
-            raise TypeError(f"Catalog file names 'catalogs' must contain only strings. Got {type(file_name).__name__}.")
-        elif not file_name.strip():
-            raise ValueError(f"Catalog file names 'catalogs' must not contain empty names. Got '{file_name}'.")
+    for i, file_name in enumerate(catalogs):
+        _check_string(file_name, f"catalogs[{i}]", "Catalog file name")
 
 
     # ##########  CACHE  ##########
@@ -756,8 +759,8 @@ def _decode_model(
     ----------
         model_name : str
             Model name without file extension (e.g.
-            'm0.50t03500g0.0am05ak2odfnew', 'G30000g400v10'); also the name
-            of the PRISMAS archives of HPC mode without '.tar.gz'.
+            'm0.50t03500g0.0am05ak2odfnew', 'G30000g400v10'). It is also the
+            name of the PRISMAS archives of HPC mode without '.tar.gz'.
 
         grid : str
             Model grid code, a key of '_grid_registry' (case-insensitive).
@@ -767,7 +770,7 @@ def _decode_model(
     -------
         params : dict | None
             Stellar parameters with the keys of '_decode_kc', or None if the
-            name does not follow the naming of the grid.
+            name does not follow the naming convention of the grid.
 
     ------
     Raises
@@ -781,19 +784,24 @@ def _decode_model(
     -----
     Notes
     -----
-        - Used by 'rename_tars' (archive names). '_read_catalog' applies the
-          same pattern and decoder to every name of a catalog, so that models
-          and archives are decoded in the same way.
+        - The function is used by 'rename_tars' for the archive names.
+          '_read_catalog' applies the same pattern and decoder to every name
+          of a catalog, so that models and archives are decoded in the same
+          way.
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     import re
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(model_name, str):
-        raise TypeError(f"Model name 'model_name' must be a string. Got {type(model_name).__name__}.")
+    model_name = _check_string(model_name, "model_name", "Model name", allow_empty=True)  # Names that do not follow the grid naming are rejected below
     #
     grid      = _check_grid(grid)
     grid_info = _grid_registry()[grid]
@@ -856,15 +864,15 @@ def _decode_kc(
     -----
     Notes
     -----
-        - Names have the form 'm0.50t03500g0.0am05ak2odfnew': '[mp]' and the
-          number after it give [M/H] ('m' negative, 'p' positive), 't' Teff in
-          K and 'g' log g. The token 'a[mp]dd' repeats [M/H]; an 'a' right
-          after it (before 'k2', microturbulence of 2 km/s) marks the
-          alpha-enhanced models (AODFNEW, [alpha/M] = +0.4); otherwise
-          [alpha/M] = 0.
+        - Names have the form 'm0.50t03500g0.0am05ak2odfnew'. The prefix '[mp]'
+          and the number after it give [M/H] ('m' negative, 'p' positive), 't'
+          gives Teff in K, and 'g' gives log g. The token 'a[mp]dd' repeats
+          [M/H]. An 'a' immediately after this token and before 'k2'
+          (microturbulence of 2 km/s) marks the alpha-enhanced models (AODFNEW,
+          [alpha/M] = +0.4). Otherwise, [alpha/M] = 0.
 
-        - The keys of 'params' are shared by every model-name decoder
-          ('_decode_km', '_decode_tlusty').
+        - The other model-name decoders ('_decode_km', '_decode_tlusty') return
+          the same keys in 'params'.
 
     ----------
     References
@@ -927,9 +935,9 @@ def _decode_km(
     Notes
     -----
         - Names have the form 'am<mh>c<cm>o<am>t<teff>g<logg>v<vturb>' (e.g.
-          'amm03cm03om03t10000g20v20'): [M/H], [C/M] and [alpha/M] are
-          3-character codes decoded by '_km_value', Teff is in K, 'g' is
-          10 log g and 'v' is 10 times the microturbulence in km/s.
+          'amm03cm03om03t10000g20v20'). [M/H], [C/M] and [alpha/M] are
+          3-character codes decoded by '_km_value'. Teff is given in K, 'g' is
+          10 log g, and 'v' is 10 times the microturbulence in km/s.
 
     ----------
     References
@@ -993,9 +1001,9 @@ def _decode_tlusty(
     Notes
     -----
         - Names have the form '[B]<code><teff>g<100 log g>v<vturb>' (e.g.
-          'G30000g400v10', 'BG20000g300v2'): a leading 'B' marks BSTAR2006
-          (otherwise OSTAR2002), and the composition code gives Z / Zsun
-          (see '_tlusty_metallicity').
+          'G30000g400v10', 'BG20000g300v2'). A leading 'B' marks BSTAR2006,
+          and its absence marks OSTAR2002. The composition code gives
+          Z / Zsun (see '_tlusty_metallicity').
 
     ----------
     References
@@ -1046,8 +1054,8 @@ def _signed(
     Parameters
     ----------
         text : str
-            Code such as 'm0.50' or 'p0.20' (Kurucz-Castelli [M/H], SPAMMS
-            and PRISMAS abundances).
+            Code such as 'm0.50' or 'p0.20', as used for the Kurucz-Castelli
+            [M/H] and for the SPAMMS and PRISMAS abundances.
 
     -------
     Returns
@@ -1066,14 +1074,18 @@ def _signed(
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     import re
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(text, str):
-        raise TypeError(f"Signed abundance code 'text' must be a string. Got {type(text).__name__}.")
-    elif re.fullmatch(r"[mp]\d+(\.\d+)?", text) is None:
+    text = _check_string(text, "text", "Signed abundance code", allow_empty=True)  # '' is rejected by the pattern below
+    if re.fullmatch(r"[mp]\d+(\.\d+)?", text) is None:
         raise ValueError(f"Signed abundance code 'text' must be 'm' or 'p' followed by a number (e.g. 'm0.50'). Got '{text}'.")
 
 
@@ -1117,24 +1129,29 @@ def _km_value(
     -----
     Notes
     -----
-        - Codes ending in 3 or 8 are quarter steps (x.25, x.75), since the
-          grid steps are multiples of 0.25 dex. With this convention the 'KM'
+        - Codes ending in 3 or 8 denote quarter steps (x.25, x.75), since the
+          grid steps are multiples of 0.25 dex. With this convention, the 'KM'
           catalog gives [M/H] from -5.0 to +1.5 dex and [C/M] and [alpha/M]
           from -1.5 to +1.0 dex in steps of 0.25 dex (0.5 dex below
           [M/H] = -3.0), as expected for the grid.
 
-        - The function is called three times per 'KM' model (about 850000),
-          but there are only a few tens of different codes: the results are
-          cached ('functools.lru_cache', defined in the 'INIT' section) and
-          the format is checked without regular expressions. Invalid codes
-          raise and are never cached.
+        - The function is called three times per 'KM' model (about 850000
+          models), whereas there are only a few tens of different codes.
+          Therefore, the results are cached ('functools.lru_cache', defined
+          in the 'INIT' section), and the format is checked without regular
+          expressions. Invalid codes raise an exception and are never
+          cached.
     """
+
+    # ####################  MODULES & PACKAGES  ####################
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_string
+
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(code, str):
-        raise TypeError(f"Kurucz-Meszaros abundance code 'code' must be a string. Got {type(code).__name__}.")
-    elif len(code) != 3 or code[0] not in ("m", "p") or not code[1:].isdigit():
+    code = _check_string(code, "code", "Kurucz-Meszaros abundance code", allow_empty=True)  # '' is rejected by the format check below
+    if len(code) != 3 or code[0] not in ("m", "p") or not code[1:].isdigit():
         raise ValueError(f"Kurucz-Meszaros abundance code 'code' must be 'm' or 'p' followed by two digits (e.g. 'm05'). Got '{code}'.")
 
 
@@ -1180,8 +1197,8 @@ def _tlusty_metallicity(
         - Codes of OSTAR2002 (Lanz & Hubeny 2003): C = 2, G = 1, L = 1/2,
           S = 1/5, T = 1/10, V = 1/30, W = 1/50, X = 1/100, Y = 1/1000 and
           Z = 0 (metal-free). The values are those of 'prismas.py', which
-          writes V as 0.032 (not 0.033) in the output names; they are used so
-          that the SPAMMS grid entries ('..._Z0.032_...') match.
+          writes V as 0.032 (not 0.033) in the output names. They are adopted
+          so that the SPAMMS grid entries ('..._Z0.032_...') match.
 
         - BSTAR2006 (Lanz & Hubeny 2007) uses the same letters after a 'B'
           (BC, BG, BL, BS, BT, BV, BW, BX and BZ in the catalogs distributed
@@ -1194,10 +1211,14 @@ def _tlusty_metallicity(
         - Lanz, T. & Hubeny, I. 2007, ApJS, 169, 83.
     """
 
+    # ####################  MODULES & PACKAGES  ####################
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_string
+
+
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(code, str):
-        raise TypeError(f"TLUSTY composition code 'code' must be a string. Got {type(code).__name__}.")
+    code = _check_string(code, "code", "TLUSTY composition code", allow_empty=True)
 
 
     # ####################  PARAMETERS  ####################
@@ -1268,12 +1289,13 @@ def _spamms_kc(
     -----
     Notes
     -----
-        - Accepts the SPAMMS naming 'T15000_G3.00_M[a]m0.500_V2', where 'a'
-          marks the alpha-enhanced models ([alpha/M] = +0.4; 0 otherwise),
-          and the PRISMAS naming 'T15000_G3.00_Mm0.500_ap0.400_V2'.
+        - The function accepts two namings. In the SPAMMS naming
+          'T15000_G3.00_M[a]m0.500_V2', 'a' marks the alpha-enhanced models
+          ([alpha/M] = +0.4; 0 otherwise). The PRISMAS naming is
+          'T15000_G3.00_Mm0.500_ap0.400_V2'.
 
-        - The keys of 'params' are shared by every SPAMMS-name decoder
-          ('_spamms_km', '_spamms_tlusty').
+        - The other SPAMMS-name decoders ('_spamms_km', '_spamms_tlusty')
+          return the same keys in 'params'.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -1431,8 +1453,9 @@ def _decode_spamms(
     Parameters
     ----------
         name : str
-            SPAMMS grid entry (e.g. 'T30000_G4.00_Z1.000_V10'); also the name
-            of the PRISMAS archives of modes 0 / 1 without '.tar.gz'.
+            SPAMMS grid entry (e.g. 'T30000_G4.00_Z1.000_V10'). It is also
+            the name of the PRISMAS archives of modes 0 / 1 without
+            '.tar.gz'.
 
         grid : str
             Model grid code, a key of '_grid_registry' (case-insensitive).
@@ -1443,7 +1466,7 @@ def _decode_spamms(
         params : dict | None
             Stellar parameters and microturbulence with the keys of
             '_spamms_kc', or None if the name does not follow the SPAMMS
-            naming of the grid.
+            naming convention of the grid.
 
     ------
     Raises
@@ -1457,19 +1480,23 @@ def _decode_spamms(
     -----
     Notes
     -----
-        - Used by 'needed_models' (SPAMMS grid entries) and 'rename_tars'
-          (archives already named as in modes 0 / 1, which follow the same
-          format).
+        - The function is used by 'needed_models' for the SPAMMS grid
+          entries and by 'rename_tars' for the archives already named as in
+          modes 0 / 1, which follow the same format.
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     import re
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(name, str):
-        raise TypeError(f"SPAMMS grid entry 'name' must be a string. Got {type(name).__name__}.")
+    name = _check_string(name, "name", "SPAMMS grid entry", allow_empty=True)
     #
     grid      = _check_grid(grid)
     grid_info = _grid_registry()[grid]
@@ -1519,25 +1546,27 @@ def _tlusty_subgrid_order(
     -----
         - OSTAR2002 is sampled every 2500 K from 27500 to 55000 K and
           BSTAR2006 every 1000 K from 15000 to 30000 K. In their overlap
-          (27500-30000 K) the OSTAR2002 models are recommended, so OSTAR2002
-          is preferred from 27500 K.
+          (27500-30000 K), the OSTAR2002 models are recommended. Therefore,
+          OSTAR2002 is preferred from 27500 K onward.
 
-        - Exception at 28000 K: a Teff between 27000 and 27500 K (e.g.
-          27400 K) is interpolated between the BSTAR2006 models at
-          Ti = 27000 K and Ts = 28000 K, so that models of different subgrids
-          are never mixed in the interpolation. The BSTAR2006 model is
-          therefore used at 28000 K (OSTAR2002 has no model there).
+        - The exception is 28000 K. A Teff between 27000 and 27500 K (e.g.
+          27400 K) is interpolated between the BSTAR2006 models at the lower
+          node Ti = 27000 K and the upper node Ts = 28000 K. This choice
+          ensures that models of different subgrids are never mixed in the
+          interpolation. Therefore, the BSTAR2006 model is used at 28000 K,
+          where OSTAR2002 has no model.
 
         - The selection catalog of 'T' ('T_OSTAR02+BSTAR06models.dat') lists
           BSTAR2006 from 15000 to 28000 K and OSTAR2002 from 27500 to
           55000 K. The other BSTAR2006 models of the overlap (29000 and
-          30000 K) are never needed: from 27500 K, SPAMMS interpolates
-          between the OSTAR2002 nodes (e.g. 28500 K between 27500 and
-          30000 K), so it never requests 29000 K. The second subgrid is a
-          fallback when the model only exists there.
+          30000 K) are never needed, because SPAMMS interpolates between the
+          OSTAR2002 nodes from 27500 K onward (e.g. 28500 K between 27500 and
+          30000 K). Therefore, SPAMMS never requests 29000 K. The second
+          subgrid of the tuple serves as a fallback when the model exists only
+          in that subgrid.
 
-        - The temperatures are compared exactly, since Teff is decoded from
-          integer names.
+        - The temperatures are compared exactly, because Teff is decoded
+          from integer names.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -1588,8 +1617,8 @@ def _check_criterion(
             'Effective temperature').
 
         unit : str | None, optional
-            Unit or meaning shown in the type errors (e.g. 'in K'). Default
-            is None (nothing shown).
+            Unit or meaning shown in the type errors (e.g. 'in K').
+            Default is None (nothing shown).
 
         constraint : str | None, optional
             Constraint on every value, as in '_check_real' ('positive' or
@@ -1616,10 +1645,11 @@ def _check_criterion(
     -----
     Notes
     -----
-        - Every value is checked with '_check_real', so the error messages
-          are the same as in the rest of the package; the position of the
-          value is appended to the argument name (e.g. 'teff[0]' for the
-          lower limit of a range, 'teff[2]' for the third element of a list).
+        - Every value is checked with '_check_real', so that the error
+          messages are the same as in the rest of the package. The position
+          of the value is appended to the argument name (e.g. 'teff[0]' for
+          the lower limit of a range, 'teff[2]' for the third element of a
+          list).
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -1628,24 +1658,19 @@ def _check_criterion(
 
 
     # ##### PANORAMA #####
-    from ..units.units_support import _check_real
+    from ..units.units_support import _check_real, _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
     for arg_name, arg_value in (("name", name), ("label", label)):
-        if not isinstance(arg_value, str):
-            raise TypeError(f"Error-message text '{arg_name}' must be a string. Got {type(arg_value).__name__}.")
-        elif not arg_value.strip():
-            raise ValueError(f"Error-message text '{arg_name}' must be a non-empty string. Got '{arg_value}'.")
+        _check_string(arg_value, arg_name, "Error-message text")
     #
-    if unit is not None and not isinstance(unit, str):
-        raise TypeError(f"Unit text 'unit' must be a string or None. Got {type(unit).__name__}.")
+    unit = _check_string(unit, "unit", "Unit text", allow_empty=True, allow_none=True)
     #
+    constraint = _check_string(constraint, "constraint", "Constraint", allow_empty=True, allow_none=True)
     if constraint is not None:
-        if not isinstance(constraint, str):
-            raise TypeError(f"Constraint 'constraint' must be a string or None. Got {type(constraint).__name__}.")
-        elif constraint not in ("positive", "non-negative"):
+        if constraint not in ("positive", "non-negative"):
             raise ValueError(f"Constraint 'constraint' must be 'positive', 'non-negative' or None. Got '{constraint}'.")
     #
     is_number = isinstance(value, numbers.Real) and not isinstance(value, bool)
@@ -1717,8 +1742,9 @@ def _passes(
     Returns
     -------
         mask : np.ndarray
-            1-D boolean array, True where 'values' satisfies 'crit' (all
-            True if 'crit' is None; False where 'values' is NaN otherwise).
+            1-D boolean array that is True where 'values' satisfies 'crit'.
+            All elements are True if 'crit' is None. Otherwise, the elements
+            are False where 'values' is NaN.
 
     ------
     Raises
@@ -1733,8 +1759,8 @@ def _passes(
     -----
     Notes
     -----
-        - Comparisons with NaN are False, so a parameter not defined for the
-          grid never satisfies a criterion other than None.
+        - Comparisons with NaN are False. Therefore, a parameter not defined
+          for the grid never satisfies a criterion other than None.
 
         - 'values' is checked with '_check_array' (support of 'spec'), and
           'tol' with '_check_real' (support of 'units').
@@ -1817,8 +1843,8 @@ def _match_key(
     Returns
     -------
         key : tuple[float, ...]
-            The values of 'keys' in 'params', rounded to 3 decimals (the
-            precision of the SPAMMS names).
+            The values of 'keys' in 'params', rounded to 3 decimals, which is
+            the precision of the SPAMMS names.
 
     ------
     Raises
@@ -1832,21 +1858,20 @@ def _match_key(
     """
 
     # ####################  MODULES & PACKAGES  ####################
-    import numbers
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_instance, _check_real
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(params, dict):
-        raise TypeError(f"Stellar parameters 'params' must be a dictionary. Got {type(params).__name__}.")
+    params = _check_instance(params, "params", "Stellar parameters", dict, "a dictionary")
     #
     if not isinstance(keys, tuple) or not all(isinstance(k, str) for k in keys):
         raise TypeError(f"Parameter names 'keys' must be a tuple of strings. Got {type(keys).__name__}.")
     for k in keys:
         if k not in params:
             raise ValueError(f"Stellar parameters 'params' must contain the key '{k}'. Got keys {list(params)}.")
-        elif not isinstance(params[k], numbers.Real) or isinstance(params[k], bool):
-            raise TypeError(f"Stellar parameter '{k}' of 'params' must be a real number. Got {type(params[k]).__name__}.")
+        _check_real(params[k], k, "Stellar parameter of 'params'", allow_inf=True, allow_nan=True)  # Undefined parameters (NaN) never match
 
 
     # ####################  OUTPUT  ####################
@@ -1889,20 +1914,18 @@ def _sort_key(
     """
 
     # ####################  MODULES & PACKAGES  ####################
-    import numbers
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_instance, _check_real
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(entry, dict):
-        raise TypeError(f"Model entry 'entry' must be a dictionary. Got {type(entry).__name__}.")
+    entry = _check_instance(entry, "entry", "Model entry", dict, "a dictionary")
     #
     if not isinstance(keys, tuple) or not all(isinstance(k, str) for k in keys):
         raise TypeError(f"Sorting keys 'keys' must be a tuple of strings. Got {type(keys).__name__}.")
     for k in keys:
-        x = entry.get(k)
-        if x is not None and (not isinstance(x, numbers.Real) or isinstance(x, bool)):
-            raise TypeError(f"Value '{k}' of the model entry 'entry' must be a real number or None. Got {type(x).__name__}.")
+        _check_real(entry.get(k), k, "Value of the model entry 'entry'", allow_none=True, allow_inf=True, allow_nan=True)  # Missing values are sorted last
 
 
     # ####################  COMPUTATION  ####################
@@ -1942,7 +1965,7 @@ def _run_spamms(
             modified versions of '_SPAMMS_SCRIPTS').
 
         spamms_dir : str | Path
-            Directory where SPAMMS is run (its own directory).
+            Directory from which SPAMMS is run, i.e. its own directory.
 
     -------
     Returns
@@ -1951,11 +1974,11 @@ def _run_spamms(
             A dictionary containing the following key-value pairs:
                 - 'entries' : list[str] | None
                     Missing grid points printed by SPAMMS ([] if none is
-                    missing; None if the run failed or the list could not be
-                    read).
+                    missing; None if the run failed or if the list could not
+                    be read).
 
                 - 'error' : str
-                    Reason of the failure ('' if the run succeeded).
+                    Reason for the failure ('' if the run succeeded).
 
                 - 'warnings' : list[str]
                     Warnings printed by SPAMMS, as 'Category: message',
@@ -1984,35 +2007,38 @@ def _run_spamms(
     Notes
     -----
         1. RUN
-            - SPAMMS is run with the Python interpreter of the current
-              session as 'python <script> -i <input> -c -n <n_cores>' from
-              'spamms_dir', with every path absolute so that relative paths
+            - SPAMMS is run from 'spamms_dir' with the Python interpreter of
+              the current session as 'python <script> -i <input> -c -n
+              <n_cores>'. Every path is absolute, so that relative paths
               given by the user are not resolved twice. 'n_cores' is the
-              number of cores allocated to the process ('_allocated_cores'):
-              every core of the computer, or only those assigned to the job
-              by HTCondor / Slurm.
+              number of cores allocated to the process ('_allocated_cores'),
+              i.e. every core of the computer or only those assigned to the
+              job by HTCondor / Slurm.
 
             - If the input file is not in 'spamms_dir', it is copied there
-              for the run and always removed afterwards: also if the copy is
-              partial or fails, SPAMMS fails, or the run raises or is
-              interrupted (e.g. Ctrl+C). Only a killed Python process (e.g.
-              SIGKILL) can leave it. A copy that cannot be removed issues a
-              warning, and a copy that cannot be made is reported in 'error'.
+              for the run and always removed afterwards, even if the copy is
+              partial or fails, SPAMMS fails, or the run raises an exception
+              or is interrupted (e.g. Ctrl+C). Only a killed Python process
+              (e.g. SIGKILL) can leave it behind. A copy that cannot be
+              removed issues a warning, and a copy that cannot be made is
+              reported in 'error'.
 
-            - An input file already in 'spamms_dir' (the same file, or one
-              with identical content) is used and never removed. A different
-              file (or a directory) with the same name already there is never
-              overwritten: the run is skipped and reported in 'error'.
+            - An input file already in 'spamms_dir', either the same file or
+              one with identical content, is used and never removed. A
+              different file or a directory with the same name already there is
+              never overwritten. Instead, the run is skipped and reported in
+              'error'.
 
         2. OUTPUT
             - The missing grid points are the Python list printed after
-              '_SPAMMS_PHRASE', read with ast.literal_eval (no code is
-              executed).
+              '_SPAMMS_PHRASE'. The list is read with ast.literal_eval, so
+              that no code is executed.
 
-            - A run with a non-zero exit status and no list is a failure, not
-              "nothing missing"; 'error' gives the exit status and the last
-              line of the standard error (usually the exception), or of the
-              standard output if the standard error is empty.
+            - A run with a non-zero exit status and no list is treated as a
+              failure, not as a run with no missing grid point. In this case,
+              'error' gives the exit status and the last line of the standard
+              error (usually the exception), or of the standard output if the
+              standard error is empty.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -2174,7 +2200,7 @@ def _plot_needed_models(
     Returns
     -------
         fig : Figure
-            The figure (not shown, saved nor closed).
+            The figure, which is neither shown, saved nor closed.
 
     ------
     Raises
@@ -2192,19 +2218,21 @@ def _plot_needed_models(
     -----
         1. GRID NODES
             - The grid nodes are the distinct (Teff, log g) pairs of the
-              'plot_catalogs' of the grid in '_grid_registry', one series per
-              catalog ('T_OSTAR02_models.dat' and 'T_BSTAR06_models.dat' for
-              'T', so that the full OSTAR2002 and BSTAR2006 grids are drawn,
-              also in their overlap), or of its 'catalogs', one series per
-              subgrid, if 'plot_catalogs' is None.
+              'plot_catalogs' of the grid in '_grid_registry', drawn as one
+              series per catalog. For 'T', these catalogs are
+              'T_OSTAR02_models.dat' and 'T_BSTAR06_models.dat', so that the
+              full OSTAR2002 and BSTAR2006 grids are drawn, also in their
+              overlap. If 'plot_catalogs' is None, the nodes are taken from
+              the 'catalogs' of the grid and drawn as one series per subgrid.
 
             - The series are drawn with decreasing marker sizes, so that
               overlapping subgrids remain visible.
 
         2. NEEDED ENTRIES
-            - Black crosses if their model is in the grid, and red crosses
-              surrounded by a red circle otherwise (outside the grid), drawn
-              larger than the grid nodes and on top of them.
+            - The needed entries are drawn as black crosses if their model is
+              in the grid and as red crosses surrounded by a red circle
+              otherwise (outside the grid). They are drawn larger than the
+              grid nodes and on top of them.
 
             - The legend is placed above the axes, so that it never hides
               grid nodes or needed entries.
@@ -2422,12 +2450,13 @@ def _locate_files(
     Notes
     -----
         - The directory is listed once (os.scandir, or os.walk with
-          'recursive'), so the cost does not depend on the number of models.
+          'recursive'), so that the cost does not depend on the number of
+          models.
 
-        - With 'recursive', subdirectories are visited in alphabetical order;
-          a file name found in more than one directory is taken from the
-          first one, and a single warning is issued, since all the files are
-          copied to the same output directory by 'find_models'.
+        - With 'recursive', subdirectories are visited in alphabetical order.
+          Because 'find_models' copies all the files to the same output
+          directory, a file name found in more than one directory is taken
+          from the first one, and a single warning is issued.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -2438,16 +2467,15 @@ def _locate_files(
 
 
     # ##### PANORAMA #####
-    from ..obs.obs_support import _check_bool
+    from ..units.units_support import _check_bool, _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
     if not isinstance(model_names, list):
         raise TypeError(f"Model names 'model_names' must be a list of strings. Got {type(model_names).__name__}.")
-    for model_name in model_names:
-        if not isinstance(model_name, str):
-            raise TypeError(f"Model names 'model_names' must contain only strings. Got {type(model_name).__name__}.")
+    for i, model_name in enumerate(model_names):
+        _check_string(model_name, f"model_names[{i}]", "Model name", allow_empty=True)
     #
     modeldir = _check_directory(modeldir, "modeldir", "Model directory", "model directory")
     #
@@ -2457,10 +2485,9 @@ def _locate_files(
         raise TypeError(f"Model file extensions 'extensions' must be a tuple of strings. Got {type(extensions).__name__}.")
     elif len(extensions) == 0:
         raise ValueError("Model file extensions 'extensions' must contain at least one extension. Got an empty tuple.")
-    for ext in extensions:
-        if not isinstance(ext, str):
-            raise TypeError(f"Model file extensions 'extensions' must contain only strings. Got {type(ext).__name__}.")
-        elif not ext.startswith(".") or len(ext) < 2:
+    for i, ext in enumerate(extensions):
+        _check_string(ext, f"extensions[{i}]", "Model file extension", allow_empty=True)  # '' is rejected by the format check below
+        if not ext.startswith(".") or len(ext) < 2:
             raise ValueError(f"Model file extensions 'extensions' must start with a dot (e.g. '.dat'). Got '{ext}'.")
 
 
@@ -2527,15 +2554,16 @@ def _archive_name(
             Model grid code, a key of '_grid_registry' (case-insensitive).
 
         vmic : int
-            Microturbulence of the synthesis in km/s (integer, as in the
-            names of 'prismas.py'; non-negative).
+            Non-negative microturbulence of the synthesis in km/s, given as
+            an integer as in the names of 'prismas.py'.
 
     -------
     Returns
     -------
         name : str
-            The archive name, from the 'archive_name' template of the grid
-            (e.g. 'T49000_G4.50_Mm0.500_ap0.400_V2', 'T30000_G4.00_Z1.000_V10').
+            The archive name, built from the 'archive_name' template of the
+            grid (e.g. 'T49000_G4.50_Mm0.500_ap0.400_V2',
+            'T30000_G4.00_Z1.000_V10').
 
     ------
     Raises
@@ -2552,26 +2580,24 @@ def _archive_name(
     -----
     Notes
     -----
-        - Teff is written without decimals, log g with 2 decimals, and the
-          abundances with 3 decimals, signed with 'm' (-) / 'p' (+) for
-          Kurucz ('Mm0.500', 'ap0.400'; 'p0.000' for 0) and unsigned for the
-          TLUSTY Z / Zsun ('Z0.032'), as in the outputs of 'prismas.py'.
+        - As in the outputs of 'prismas.py', Teff is written without decimals,
+          log g with 2 decimals, and the abundances with 3 decimals. The Kurucz
+          abundances are signed with 'm' (-) / 'p' (+) ('Mm0.500', 'ap0.400';
+          'p0.000' for 0), whereas the TLUSTY Z / Zsun is unsigned ('Z0.032').
     """
 
     # ####################  MODULES & PACKAGES  ####################
     # ##### PYTHON #####
-    import numbers
     import numpy as np
 
 
     # ##### PANORAMA #####
-    from ..units.units_support import _check_real
+    from ..units.units_support import _check_instance, _check_integer, _check_real
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(params, dict):
-        raise TypeError(f"Stellar parameters 'params' must be a dictionary. Got {type(params).__name__}.")
+    params = _check_instance(params, "params", "Stellar parameters", dict, "a dictionary")
     #
     grid      = _check_grid(grid)
     grid_info = _grid_registry()[grid]
@@ -2580,10 +2606,7 @@ def _archive_name(
             raise ValueError(f"Stellar parameters 'params' must contain the key '{key}' for the '{grid}' grid. Got keys {list(params)}.")
         _check_real(params[key], key, "Stellar parameter")
     #
-    if not isinstance(vmic, numbers.Integral) or isinstance(vmic, bool):
-        raise TypeError(f"Microturbulence 'vmic' must be an integer (in km/s). Got {type(vmic).__name__}.")
-    elif vmic < 0:
-        raise ValueError(f"Microturbulence 'vmic' must be non-negative. Got {vmic}.")
+    vmic = _check_integer(vmic, "vmic", "Microturbulence", "in km/s", "non-negative")
 
 
     # ####################  COMPUTATION  ####################
@@ -2608,7 +2631,7 @@ def _archive_name(
 def _allocated_cores(
     ) -> int:
     """
-    Return the number of cores actually allocated to the process, not those of the whole node.
+    Return the number of cores allocated to the process, not those of the whole node.
 
     -------
     Returns
@@ -2619,9 +2642,10 @@ def _allocated_cores(
     -----
     Notes
     -----
-        - CPU affinity (set by HTCondor / Slurm), further limited by
-          'SLURM_CPUS_PER_TASK' or 'OMP_NUM_THREADS' (set by HTCondor to
-          'request_cpus') when they are defined.
+        - The number of cores is given by the CPU affinity (set by
+          HTCondor / Slurm) and is further limited by 'SLURM_CPUS_PER_TASK'
+          or 'OMP_NUM_THREADS' (set by HTCondor to 'request_cpus') when they
+          are defined.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -2673,7 +2697,7 @@ def _run_parallel(
             Items passed one by one to 'func'.
 
         func : Callable[[object], object]
-            Function run for each job (in a worker thread).
+            Function run for each job in a worker thread.
 
         ncores : int | None
             Fixed number of workers (>= 1), or None for self-tuning.
@@ -2711,22 +2735,22 @@ def _run_parallel(
     Notes
     -----
         1. SELF-TUNING
-            - With 'ncores' = None the concurrency is tuned on the fly: it
-              starts with 2 workers and doubles (2, 4, 8, ...) while the
-              measured throughput (jobs / s) improves by at least 'gain', up
-              to the cores allocated to the process ('_allocated_cores').
-              When a step brings no gain, the previous level is restored and
-              kept, so CPU-bound runs grow to the allocated cores and
-              I/O-bound runs (e.g. network file systems) stop where the disk
+            - With 'ncores' = None, the number of workers is tuned during the
+              run. It starts at 2 workers and doubles (2, 4, 8, ...) while the
+              measured throughput (jobs / s) improves by at least 'gain', up to
+              the cores allocated to the process ('_allocated_cores'). When a
+              doubling brings no gain, the previous level is restored and kept.
+              Thus, CPU-bound runs grow to the allocated cores, whereas
+              I/O-bound runs (e.g. on network file systems) stop where the disk
               saturates.
 
-            - After each level change one generation of jobs is not measured
-              (transition), and the level is then measured over 2 x workers
-              (>= 4) completed jobs.
+            - After each level change, one generation of jobs is excluded from
+              the measurement as a transition. The level is then measured over
+              2 x workers (>= 4) completed jobs.
 
         2. ERRORS
             - Unexpected exceptions of 'func' are re-raised in the main
-              thread. On an interruption (e.g. Ctrl+C) the queue is dropped
+              thread. On an interruption (e.g. Ctrl+C), the queue is dropped
               and the running jobs finish cleanly.
     """
 
@@ -2837,8 +2861,8 @@ def _gzip_backend(
     Returns
     -------
         gz : ModuleType
-            The 'isal.igzip' module (same interface as the standard 'gzip'
-            module, including 'open').
+            The 'isal.igzip' module, which has the same interface as the
+            standard 'gzip' module, including 'open'.
 
         gz_errors : tuple[type, ...]
             Exceptions raised on corrupted data: zlib.error and the ISA-L
@@ -2847,11 +2871,12 @@ def _gzip_backend(
     -----
     Notes
     -----
-        - ISA-L ('isal', the Python bindings of the Intel ISA-L library) is a
-          required dependency of PANORAMA: it compresses much faster than
-          zlib and releases the GIL, so that the archives can be rewritten in
-          parallel threads. The result is a standard '.tar.gz', readable by
-          any gzip implementation.
+        - ISA-L is a required dependency of PANORAMA, used through 'isal', the
+          Python bindings of the Intel ISA-L library. It compresses
+          substantially faster than zlib and releases the global interpreter
+          lock (GIL) of Python, so that the archives can be rewritten in
+          parallel threads. The result is a standard '.tar.gz' file, readable
+          by any gzip implementation.
 
         - zlib.error is kept among the exceptions as a safeguard, so that any
           corrupted-data error is reported as an 'error' status by
@@ -2913,16 +2938,17 @@ def _rename_member(
             If 'old' or 'new' is empty.
     """
 
+    # ####################  MODULES & PACKAGES  ####################
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_string
+
+
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(name, str):
-        raise TypeError(f"Archive member path 'name' must be a string. Got {type(name).__name__}.")
+    name = _check_string(name, "name", "Archive member path", allow_empty=True)
     #
     for arg_name, arg_value in (("old", old), ("new", new)):
-        if not isinstance(arg_value, str):
-            raise TypeError(f"Model name '{arg_name}' must be a string. Got {type(arg_value).__name__}.")
-        elif not arg_value:
-            raise ValueError(f"Model name '{arg_name}' must be a non-empty string. Got ''.")
+        _check_string(arg_value, arg_name, "Model name")
 
 
     # ####################  COMPUTATION  ####################
@@ -2957,7 +2983,8 @@ def _rewrite_tar(
             Archive to read.
 
         dst : str | Path
-            Archive to write (replaced only when the rewrite is complete).
+            Archive to write, which is replaced only when the rewrite is
+            complete.
 
         old : str
             Old model name (folder name and file prefix).
@@ -2992,48 +3019,52 @@ def _rewrite_tar(
             cannot be written.
 
         zlib.error
-            If the compressed data are corrupted (also the ISA-L error
-            'isal.isal_zlib.error'; see '_gzip_backend').
+            If the compressed data are corrupted. This entry also covers the
+            ISA-L error 'isal.isal_zlib.error' (see '_gzip_backend').
 
     -----
     Notes
     -----
         1. STREAMING
-            - The rewrite is streamed member by member (nothing is extracted
-              to disk, compresslevel=1 as in 'prismas.py'), written to a
-              temporary '.part' file and moved into place only when
-              complete. On any error the '.part' file is removed and the
-              error re-raised.
+            - The rewrite is streamed member by member, without extracting
+              anything to disk and with compresslevel=1 as in 'prismas.py'.
+              It is written to a temporary '.part' file and moved into place
+              only when complete. On any error, the '.part' file is removed
+              and the error is re-raised.
 
-            - The whole gzip stream is read, so its CRC is checked: a
-              corrupted or truncated archive (e.g. a killed HTCondor job)
-              raises an error and never replaces anything.
+            - Because the whole gzip stream is read, its CRC (cyclic redundancy
+              check) is verified. Thus, a corrupted or truncated archive (e.g.
+              from a killed HTCondor job) raises an error and never replaces
+              any file.
 
         2. GZIP BACKEND
-            - The gzip layer is handled outside 'tarfile' (which only sees an
-              uncompressed stream) with '_gzip_backend' (ISA-L): compressing
-              is most of the cost of a rewrite.
+            - The gzip layer is handled with '_gzip_backend' (ISA-L) outside
+              'tarfile', which only sees an uncompressed stream. This choice is
+              made because compression accounts for most of the cost of a
+              rewrite.
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     import os
     from pathlib import Path
     import tarfile
 
 
+    # ##### PANORAMA #####
+    from ..tex.tex_support import _check_path
+    from ..units.units_support import _check_string
+
+
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
     for arg_name, arg_value in (("src", src), ("dst", dst)):
-        if not isinstance(arg_value, (str, os.PathLike)):
-            raise TypeError(f"Archive path '{arg_name}' must be a path (str or pathlib.Path). Got {type(arg_value).__name__}.")
+        _check_path(arg_value, arg_name, "Archive path")
     src = Path(src)
     dst = Path(dst)
     #
     for arg_name, arg_value in (("old", old), ("new", new)):
-        if not isinstance(arg_value, str):
-            raise TypeError(f"Model name '{arg_name}' must be a string. Got {type(arg_value).__name__}.")
-        elif not arg_value:
-            raise ValueError(f"Model name '{arg_name}' must be a non-empty string. Got ''.")
+        _check_string(arg_value, arg_name, "Model name")
 
 
     # ####################  PARAMETERS  ####################
@@ -3069,7 +3100,7 @@ def _rename_archive(
                     keep_original  : bool
     ) -> None:
     """
-    Rename one PRISMAS archive (run in a worker thread of 'rename_tars'; updates only its own entry).
+    Rename one PRISMAS archive in a worker thread of 'rename_tars', updating only its own entry.
 
     ----------
     Parameters
@@ -3091,8 +3122,9 @@ def _rename_archive(
                     Set to the error message when 'status' is 'error'.
 
         rename_content : bool
-            If True, rewrite the archive with its folder and files renamed
-            too ('_rewrite_tar'); if False, only rename (or copy) the file.
+            If True, rewrite the archive with its folder and files also
+            renamed ('_rewrite_tar'). If False, only rename (or copy) the
+            file.
 
         keep_original : bool
             If True, keep the original archive.
@@ -3114,9 +3146,9 @@ def _rename_archive(
     -----
     Notes
     -----
-        - Expected failures (truncated or corrupted archives, unwritable
-          output) are stored as 'error' instead of being raised, so that one
-          bad archive does not stop the others.
+        - Expected failures, such as truncated or corrupted archives or an
+          unwritable output, are stored as 'error' instead of being raised,
+          so that one defective archive does not stop the others.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -3127,7 +3159,7 @@ def _rename_archive(
 
 
     # ##### PANORAMA #####
-    from ..obs.obs_support import _check_bool
+    from ..units.units_support import _check_bool
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -3204,17 +3236,19 @@ def _format_value(
     """
 
     # ####################  MODULES & PACKAGES  ####################
-    import numbers
+    # ##### PYTHON #####
     import numpy as np
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_real, _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(value, numbers.Real) or isinstance(value, bool):
-        raise TypeError(f"Parameter value 'value' must be a real number (NaN if not defined). Got {type(value).__name__}.")
+    value = _check_real(value, "value", "Parameter value", "NaN if not defined", allow_inf=True, allow_nan=True)
     #
-    if not isinstance(spec, str):
-        raise TypeError(f"Format specification 'spec' must be a string. Got {type(spec).__name__}.")
+    spec = _check_string(spec, "spec", "Format specification", allow_empty=True)  # '' is a valid format specification
     try:
         format(0.0, spec)
     except ValueError as e:
@@ -3249,7 +3283,7 @@ def _short_list(
     -------
         text : str
             Comma-separated names, followed by ', ...' if there are more than
-            'max_names' ('' for an empty list).
+            'max_names' names ('' for an empty list).
 
     ------
     Raises
@@ -3263,7 +3297,8 @@ def _short_list(
     """
 
     # ####################  MODULES & PACKAGES  ####################
-    import numbers
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_integer
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -3271,10 +3306,7 @@ def _short_list(
     if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
         raise TypeError(f"Names 'names' must be a list of strings. Got {type(names).__name__}.")
     #
-    if not isinstance(max_names, numbers.Integral) or isinstance(max_names, bool):
-        raise TypeError(f"Maximum number of names 'max_names' must be an integer. Got {type(max_names).__name__}.")
-    elif max_names < 1:
-        raise ValueError(f"Maximum number of names 'max_names' must be >= 1. Got {max_names}.")
+    max_names = _check_integer(max_names, "max_names", "Maximum number of names", constraint="positive")
 
 
     # ####################  OUTPUT  ####################
@@ -3298,14 +3330,14 @@ def _message_block(
         messages : dict[str, list[str]]
             A dictionary keyed by input file name; each value is the
             non-empty list of messages of that file (e.g. SPAMMS warnings or
-            the reason of a failed run).
+            the reason for a failed run).
 
         title : str
             Title of the block (e.g. 'SPAMMS warnings').
 
         width : int, optional
-            Maximum length of the lines, in characters (>= 40). Default is
-            100.
+            Maximum length of the lines, in characters (>= 40).
+            Default is 100.
 
     -------
     Returns
@@ -3330,23 +3362,28 @@ def _message_block(
     -----
     Notes
     -----
-        - Used by 'needed_models' for the SPAMMS warnings and failures, so
-          that they are readable whatever the Python warning filters.
+        - The function is used by 'needed_models' for the SPAMMS warnings
+          and failures, so that they are readable regardless of the Python
+          warning filters.
 
         - Each message starts on its own line at the column after the file
-          names; its continuation lines are indented two more characters.
+          names, and its continuation lines are indented by two additional
+          characters.
     """
 
     # ####################  MODULES & PACKAGES  ####################
-    import numbers
+    # ##### PYTHON #####
     import textwrap
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_instance, _check_integer, _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(messages, dict):
-        raise TypeError(f"Messages of the input files 'messages' must be a dictionary of lists of strings. Got {type(messages).__name__}.")
-    elif len(messages) == 0:
+    messages = _check_instance(messages, "messages", "Messages of the input files", dict, "a dictionary of lists of strings")
+    if len(messages) == 0:
         raise ValueError("Messages of the input files 'messages' must contain at least one input file. Got an empty dictionary.")
     for file_name, file_messages in messages.items():
         if not isinstance(file_name, str) or not isinstance(file_messages, list) or not all(isinstance(m, str) for m in file_messages):
@@ -3354,14 +3391,10 @@ def _message_block(
         elif len(file_messages) == 0:
             raise ValueError(f"Messages of the input files 'messages' must contain at least one message per file. Got none for '{file_name}'.")
     #
-    if not isinstance(title, str):
-        raise TypeError(f"Block title 'title' must be a string. Got {type(title).__name__}.")
-    elif not title.strip():
-        raise ValueError(f"Block title 'title' must be a non-empty string. Got '{title}'.")
+    title = _check_string(title, "title", "Block title")
     #
-    if not isinstance(width, numbers.Integral) or isinstance(width, bool):
-        raise TypeError(f"Line width 'width' (in characters) must be an integer. Got {type(width).__name__}.")
-    elif width < 40:
+    width = _check_integer(width, "width", "Line width", "in characters")
+    if width < 40:
         raise ValueError(f"Line width 'width' (in characters) must be >= 40. Got {width}.")
 
 

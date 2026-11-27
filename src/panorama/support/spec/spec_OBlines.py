@@ -1,15 +1,15 @@
 """
-Reference data of the 'spec' module: rest-frame diagnostic lines of O and B
-stars and the colors used to draw them.
+Reference data of the 'spec' module, namely the rest-frame diagnostic lines
+of O and B stars and the colors used to draw them.
 
 Conventions shared by every object in this module:
-    - Constants are private (leading underscore); they are used by the
-      functions of 'panorama.spec' and are not exposed at the package level.
-    - Wavelengths are rest-frame air wavelengths in Å (convert them with
-      'air2vac' for vacuum spectra).
-    - Lines are keyed by their plot label: the Greek letter for the Balmer
-      lines and '<species> <rounded wavelength>' otherwise (e.g.
-      'Si III 4553').
+    - Constants are private (leading underscore) and are not exposed at the
+      package level. They are used by the functions of 'panorama.spec'.
+    - Wavelengths are rest-frame air wavelengths in Å, which must be converted
+      with 'air2vac' for vacuum spectra.
+    - Lines are keyed by their plot label. The label is the Greek letter for
+      the Balmer lines and '<species> <rounded wavelength>' for the other
+      lines (e.g. 'Si III 4553').
     - Species are written in spectroscopic notation ('He I' = neutral,
       'He II' = singly ionized, ...).
 """
@@ -22,7 +22,7 @@ from __future__ import annotations
 
 # ####################  OB LINES  ####################
 """
-- Diagnostic lines of O and B stars; each value is:
+- Diagnostic lines of O and B stars, each given as a tuple of:
     >> rest-frame air wavelength [Å],
     >> species
 """
@@ -80,8 +80,8 @@ _OB_LINES = {
 
 # ####################  LINE COLORS  ####################
 """
-- Matplotlib colors of the lines: H and He by species, metals by element (first
-  word of the species, e.g. 'Si III' -> 'Si')
+- Matplotlib colors of the lines, assigned by species for H and He and by
+  element for the metals (first word of the species, e.g. 'Si III' -> 'Si')
 """
 _LINE_COLORS = {
                 'H I'   : "tab:red",

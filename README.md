@@ -5,7 +5,7 @@
 
 **PANORAMA** (*Package for the ANalysis Of RApidly rotating MAssive stars*) is a Python framework for the physical and spectroscopic analysis of rotating massive stars.
 
-It brings together, in a single and consistent environment, the tools needed along the whole analysis chain: from planning the observations, through handling and measuring the spectra, to the physical modeling of the rotating star and the preparation of the results for publication.
+It integrates the tools required along the full analysis chain in a single, consistent environment. This chain extends from the planning of the observations, through the handling and measurement of the spectra, to the physical modeling of the rotating star and the preparation of the results for publication.
 
 ---
 <br>
@@ -16,7 +16,7 @@ It brings together, in a single and consistent environment, the tools needed alo
 - [3. Quick Start](#3-quick-start)
 - [4. Modules](#4-modules)
 - [5. Repository Structure](#5-repository-structure)
-- [6. Demos](#6-demos)
+- [6. Tutorials](#6-tutorials)
 - [7. Versions](#7-versions)
   - [7.1. Version v1.](#71-version-v1)
 - [8. Contributing and Code Conventions](#8-contributing-and-code-conventions)
@@ -33,9 +33,9 @@ It brings together, in a single and consistent environment, the tools needed alo
 
 ## 1. Scientific Context
 
-Massive stars are frequently characterized by very rapid rotation and a high multiplicity fraction. Rotation distorts the star away from spherical symmetry (Roche geometry), makes the surface temperature and gravity depend on latitude (gravity darkening), and broadens and reshapes the spectral lines. As a consequence, standard 1D, non-rotating approaches are often insufficient to interpret their observables.
+Massive stars frequently rotate rapidly and have a high multiplicity fraction. Rotation distorts the star from spherical symmetry and introduces a latitudinal dependence of the surface temperature and gravity. In addition, it broadens and modifies the profiles of the spectral lines. Consequently, standard 1D, non-rotating approaches are often insufficient to interpret the observables of these stars.
 
-**PANORAMA** addresses these challenges with a modular design: each module covers one stage or area of the analysis (observations, spectra, line measurements, stellar physics, publication) and all of them share the same conventions, so that they can be combined freely. It is equally suited to the analysis of a single object and to large observing campaigns.
+**PANORAMA** addresses these challenges with a modular design. Each module covers one stage or area of the analysis: observations, spectra, line measurements, stellar physics and publication. All modules share the same conventions, so that they can be combined freely. The package is suited both to the analysis of a single object and to large observing campaigns.
 
 The modules currently available are listed in [Section 4](#4-modules).
 
@@ -45,7 +45,7 @@ The modules currently available are listed in [Section 4](#4-modules).
 ## 2. Installation
 
 ### Requirements
-PANORAMA requires **Python 3.10 or later** and has been developed and tested on Linux. Its third-party dependencies and their minimum versions are declared in [`pyproject.toml`](pyproject.toml) and are installed automatically by `pip`. Module-specific dependencies are described in the *Dependencies* section of each module README.
+PANORAMA requires **Python 3.10 or later**, and it has been developed and tested on Linux. Its third-party dependencies and their minimum versions are declared in [`pyproject.toml`](pyproject.toml), and `pip` installs them automatically. Module-specific dependencies are described in the *Dependencies* section of each module README.
 
 ### Install
 ```bash
@@ -54,23 +54,23 @@ cd PANORAMA
 pip install -e .            # Editable installation (recommended): code changes take effect without reinstalling
 ```
 
-Use `pip install .` instead for a regular, non-editable installation.
+A regular, non-editable installation uses `pip install .` instead. The tutorials require the optional dependencies JupyterLab and PyQt6, which are installed with `pip install -e ".[tutorials]"` (see [Section 6](#6-tutorials)).
 
-> **Note:** PANORAMA is installed from this repository. The name `panorama` on PyPI belongs to an unrelated project, so `pip install panorama` does **not** install this package.
+> **Note:** PANORAMA is installed from this repository. The name `panorama` on PyPI belongs to an unrelated project. Therefore, `pip install panorama` does **not** install this package.
 
 ### Verification
 ```bash
 python -c "import panorama; print(panorama.__version__); panorama.functions()"
 ```
 
-The version and the list of public functions, grouped by module, are printed if the installation succeeded.
+If the installation is successful, this command prints the version and the list of public functions, grouped by module.
 
 ---
 <br>
 
 ## 3. Quick Start
 
-Every public function of every module is available directly at package level:
+All public functions of every module are accessible directly at the package level:
 
 ```python
 import panorama
@@ -82,29 +82,29 @@ help(panorama.<function>)         # Full documentation of a function (e.g. panor
 from panorama import <function>   # Import a function directly
 ```
 
-A short startup message is printed when PANORAMA is imported. To silence it (e.g. in scripts or batch jobs), set the environment variable `PANORAMA_QUIET=1`.
+PANORAMA prints a short startup message when it is imported. The environment variable `PANORAMA_QUIET=1` silences this message (e.g. in scripts or batch jobs).
 
-Worked examples for each module are given in [Demos](#6-demos).
+Each module has a tutorial that explains, through worked examples, every function, the underlying physics and the interpretation of the results (see [Tutorials](#6-tutorials)).
 
 ---
 <br>
 
 ## 4. Modules
 
-Each module has its own README in [`READMEs/`](READMEs), all with the same structure: overview, function summary and reference, dependencies, internal structure, demo and references.
+Each module has its own README in [`READMEs/`](READMEs). All module READMEs follow the same structure: overview, function summary and reference, dependencies, internal structure, tutorial and references.
 
 | Module | Description | Status | Documentation |
 |---|---|:---:|---|
-| `fitline` | Spectral-line profile fitting and measurement of line parameters | 🚧 | — |
-| `obs` | Target visibility, observation scheduling, timing (JD/HJD and ephemeris phases) and observing logs | ✅ | [obs_README.md](READMEs/obs_README.md) |
-| `prismas` | Model-atmosphere selection (Kurucz and TLUSTY grids), SPAMMS grid checks and renaming of the archives of PRISMAS runs | ✅ | [prismas_README.md](READMEs/prismas_README.md) |
-| `pyiacob_broad` | Python implementation of the IACOB-BROAD method: projected rotational velocity (*v* sin *i*) and macroturbulence from combined Fourier-transform and goodness-of-fit analyses | 🚧 | — |
-| `rot` | Physics of rapidly rotating stars: Roche-model geometry and gravity darkening | 🚧 | — |
-| `sii` | Joint fitting of stellar intensity interferometric and spectroscopic data | 🚧 | — |
-| `spec` | Reading, writing, visualization, cleaning and continuum normalization of observed spectra | ✅ | [spec_README.md](READMEs/spec_README.md) |
-| `specblur` | Signal-to-noise (SNR) estimation and degradation of spectra to a target resolution, SNR, rotation and macroturbulence | 🚧 | — |
-| `tex` | LaTeX manuscript and bibliography checks, VizieR/SIMBAD catalog queries and A&A-ready figures | ✅ | [tex_README.md](READMEs/tex_README.md) |
-| `units` | Physical and astronomical unit conversions and derived stellar parameters | ✅ | [units_README.md](READMEs/units_README.md) |
+| `fitline` | Spectral-line profile fitting | 🚧 | — |
+| `obs` | Observation planning, timing and logging | ✅ | [obs_README.md](READMEs/obs_README.md) |
+| `prismas` | Model-atmosphere handling for PRISMAS and SPAMMS | ✅ | [prismas_README.md](READMEs/prismas_README.md) |
+| `pyiacob_broad` | Line-broadening analysis (*v* sin *i* and macroturbulence) with the IACOB-BROAD method | 🚧 | — |
+| `rot` | Physics and modeling of rapidly rotating stars | 🚧 | — |
+| `sii` | Stellar intensity interferometry tools | 🚧 | — |
+| `spec` | Input/output, visualization, cleaning and normalization of observed spectra | ✅ | [spec_README.md](READMEs/spec_README.md) |
+| `specblur` | Signal-to-noise estimation and spectral degradation | 🚧 | — |
+| `tex` | Manuscript, bibliography, catalog and figure tools | ✅ | [tex_README.md](READMEs/tex_README.md) |
+| `units` | Unit conversions and derived stellar parameters | ✅ | [units_README.md](READMEs/units_README.md) |
 
 **Development Status:** ✅ *Stable*: available and documented; no major changes are expected&nbsp;&nbsp;|&nbsp;&nbsp;🚧 *Under Development*: not publicly available; access can be requested from the authors
 
@@ -124,12 +124,12 @@ PANORAMA/
 │   ├── <module>_README.md          # Documentation of each module
 │   ├── BinarAlt_UserGuide.pdf      # User guide for BinarAlt
 │   └── conventions_README.md       # How to add a module and code conventions
-├── Demos/
-│   ├── <module>_demo.ipynb         # Jupyter notebook with worked examples of each module
+├── Tutorials/
+│   ├── <module>_tutorial.ipynb     # Jupyter notebook explaining each module (physics, usage, examples)
 │   └── data_and_results/
 │       └── <module>/
-│           ├── data/               # Example input data used by each demo
-│           └── results/            # Outputs written by each demo (not tracked by git)
+│           ├── data/               # Example input data used by each tutorial
+│           └── results/            # Outputs written by each tutorial (not tracked by git)
 └── src/
     └── panorama/
         ├── __init__.py             # Detects every module and exposes its public functions
@@ -139,31 +139,48 @@ PANORAMA/
             └── package/            # Internal helpers of __init__.py
 ```
 
-Every module follows the same pattern, so its files can be located from its name alone:
+Every module follows the same pattern, so that its files can be located from its name alone:
 
 | Path | Content |
 |---|---|
 | `src/panorama/<module>.py` | Public (user-facing) functions. |
-| `src/panorama/support/<module>/` | Internal helpers and data files (every private function and class of the module lives here). |
+| `src/panorama/support/<module>/` | Internal helpers and data files, including every private function and class of the module. |
 | `READMEs/<module>_README.md` | Documentation. |
-| `Demos/<module>_demo.ipynb` | Worked examples, as a Jupyter notebook (when available). |
-| `Demos/data_and_results/<module>/data/` | Example input data of the demo. |
-| `Demos/data_and_results/<module>/results/` | Outputs of the demo. |
+| `Tutorials/<module>_tutorial.ipynb` | Tutorial: physical background, usage, worked examples and interpretation of every function, as a Jupyter notebook. |
+| `Tutorials/data_and_results/<module>/data/` | Example input data of the tutorial. |
+| `Tutorials/data_and_results/<module>/results/` | Outputs of the tutorial. |
 
 ---
 <br>
 
-## 6. Demos
+## 6. Tutorials
 
-The Jupyter notebooks `Demos/<module>_demo.ipynb` exercise every public function of each module end to end, one section per example, with annotated output and the figures shown inline. They are distributed already executed, so they can be read directly on GitHub. JupyterLab and PyQt6 (for the interactive Matplotlib windows) are optional dependencies, installed with the `demos` extra; open the notebooks from `Demos/`, since their paths are relative to that folder:
+The Jupyter notebooks `Tutorials/<module>_tutorial.ipynb` explain every public function of each module. Each notebook has one section per group of functions and one subsection per function, and inverse pairs (e.g. `wl2kmps` / `kmps2wl`) share a subsection. Each function is presented in four steps:
+
+1. **Physical background:** the physics behind the function (for instrumental tools, its scientific context), with its equations, assumptions and limits of validity.
+2. **Usage:** the arguments that matter, their units and the typical workflow.
+3. **Example:** a worked example with realistic data for massive stars, with explanatory figures where they help.
+4. **Interpretation:** what the results mean and which conclusions can be drawn from them.
+
+Each tutorial ends with the references cited in it. The tutorials show the typical use of the functions, whereas particular cases and input checks are documented in the *Notes* of the docstrings and in the module READMEs.
+
+| Module | Tutorial |
+|---|---|
+| `obs` | [`obs_tutorial.ipynb`](Tutorials/obs_tutorial.ipynb) |
+| `prismas` | [`prismas_tutorial.ipynb`](Tutorials/prismas_tutorial.ipynb) |
+| `spec` | [`spec_tutorial.ipynb`](Tutorials/spec_tutorial.ipynb) |
+| `tex` | [`tex_tutorial.ipynb`](Tutorials/tex_tutorial.ipynb) |
+| `units` | [`units_tutorial.ipynb`](Tutorials/units_tutorial.ipynb) |
+
+The notebooks are distributed in executed form, so that they can be read directly on GitHub. The `tutorials` extra installs the optional dependencies JupyterLab and PyQt6, the latter for the interactive Matplotlib windows. The notebooks must be opened from `Tutorials/`, because their paths are relative to that folder:
 
 ```bash
-pip install -e ".[demos]"     # PANORAMA + JupyterLab and PyQt6 (demo extras)
-cd Demos
-jupyter lab                   # Or: jupyter notebook
+pip install -e ".[tutorials]"     # PANORAMA + JupyterLab and PyQt6 (tutorial extras)
+cd Tutorials
+jupyter lab                       # Or: jupyter notebook
 ```
 
-Some notebooks need extra resources, such as internet access; the examples that need them print `Skipped: ...` if they are not available, and the rest of the notebook still runs. This is stated in the first cell of each notebook and in the *Demo* section of the corresponding module README. Input data and outputs are written to `Demos/data_and_results/<module>/`.
+Some notebooks require additional resources, such as internet access. If these resources are unavailable, the examples that depend on them print `Skipped: ...`, and the rest of the notebook still runs. The first cell of each notebook and the *Tutorial* section of the corresponding module README state these requirements. Input data and outputs are stored in `Tutorials/data_and_results/<module>/`.
 
 ---
 <br>
@@ -172,6 +189,7 @@ Some notebooks need extra resources, such as internet access; the examples that 
 
 | Version | Date | Title | Description |
 |---|---|---|---|
+| [`v1.2.3`](#716-v123--tutorials) | 2026-11-27 | Tutorials | The demo notebooks become tutorials that explain every public function, the physics behind it and how to interpret its results. |
 | [`v1.2.2`](#715-v122--calar-alto-weather-and-horizon-dip) | 2026-11-09 | Calar Alto Weather and Horizon Dip | Live weather and seeing of the Calar Alto Observatory in BinarAlt, sunset and sunrise with the dip of the horizon at the elevation of the observatory, and BinarAlt exposures scheduled in dark time by default. |
 | [`v1.2.1`](#714-v121--spamms-grid-check-outputs) | 2026-10-29 | SPAMMS Grid Check Outputs | New output files and figure of `needed_models`, BSTAR2006 models at 28000 K in the TLUSTY catalog, SPAMMS run on every allocated core and subgrid tags in `rename_tars`. |
 | [`v1.2.0`](#713-v120--prismas-module) | 2026-10-26 | PRISMAS Module | New `prismas` module: model-atmosphere selection, SPAMMS grid checks and renaming of PRISMAS archives. |
@@ -192,7 +210,7 @@ Included modules:
 * `tex`: manuscript, bibliography, catalog (VizieR, SIMBAD) and A&A figure utilities.
 * `units`: unit and parameter validation helpers.
 
-Each module includes its README and an executed Jupyter demo notebook.
+Each module includes its README and an executed Jupyter demo notebook (renamed tutorial in v1.2.3).
 
 
 ### 7.1.2. v1.0.1 — BinarAlt Weather Alarms
@@ -207,15 +225,15 @@ Changes in the `obs` module (`binaralt`):
 ### 7.1.3. v1.2.0 — PRISMAS Module
 *Released on 2026-10-26.*
 
-New module `prismas` ([`READMEs/prismas_README.md`](READMEs/prismas_README.md)), to prepare and post-process the runs of PRISMAS, the code that computes grids of synthetic spectra from model atmospheres for SPAMMS:
-* `find_models`: selection of the model atmospheres of a grid (Kurucz-Castelli `'KC'`, Kurucz-Mészáros `'KM'` and TLUSTY OSTAR2002/BSTAR2006 `'T'`) by single values, lists or ranges of *T*<sub>eff</sub>, log *g*, metallicity, [α/M] and [C/M], from the model catalogs distributed with PANORAMA (`src/panorama/support/prismas/models_grids/`). The names can be written to a file (e.g. for an HTCondor submission) and the model files located and copied from a local copy of the grid.
-* `needed_models`: grid check of SPAMMS (`-c`) for one or several input files, with the grid entries needed, the model atmospheres that PRISMAS can compute, the entries outside the grid, the output files and a figure of the needed entries on the grid nodes.
-* `rename_tars`: parallel renaming of the archives produced by PRISMAS in HPC mode to the names of modes 0 / 1 (optionally also their inner folder and files), with a dry-run mode.
+New module `prismas` ([`READMEs/prismas_README.md`](READMEs/prismas_README.md)) for the preparation and post-processing of PRISMAS runs. PRISMAS is the code that computes grids of synthetic spectra from model atmospheres for SPAMMS ([GitHub repository](https://github.com/DGalanDieguez/PRISMAS)). The module provides:
+* `find_models`: selection of the model atmospheres of a grid (Kurucz-Castelli `'KC'`, Kurucz-Mészáros `'KM'` and TLUSTY OSTAR2002/BSTAR2006 `'T'`) by single values, lists or ranges of *T*<sub>eff</sub>, log *g*, metallicity, [α/M] and [C/M], from the model catalogs distributed with PANORAMA (`src/panorama/support/prismas/models_grids/`). The model names can be written to a file (e.g. for an HTCondor submission), and the model files can be located in a local copy of the grid and copied from it.
+* `needed_models`: SPAMMS grid check (`-c`) for one or several input files. It provides the grid entries needed, the model atmospheres that PRISMAS can compute, the entries outside the grid, the output files and a figure of the needed entries on the grid nodes.
+* `rename_tars`: parallel renaming of the archives produced by PRISMAS in HPC mode to the names of modes 0 / 1, optionally including their inner folder and files, with a dry-run mode.
 * New required dependency `isal` (ISA-L bindings), used by `rename_tars` for fast gzip compression and decompression of the archives.
-* New README and executed demo notebook ([`Demos/prismas_demo.ipynb`](Demos/prismas_demo.ipynb)).
+* New README and executed demo notebook (now [`Tutorials/prismas_tutorial.ipynb`](Tutorials/prismas_tutorial.ipynb)).
 
 Other changes:
-* Internal validation helpers of `obs` and `spec`: same error messages as the rest of the package for their own arguments (the name and description of the argument being checked), and empty texts rejected.
+* Internal validation helpers of `obs` and `spec`: their own arguments now give the same error messages as in the rest of the package (the name and description of the argument being checked), and empty texts are rejected.
 * Internal docstrings and comments updated to list every module that reuses the shared helpers of `tex`, `units`, `obs` and `spec`.
 
 
@@ -224,58 +242,94 @@ Other changes:
 
 Changes in the `prismas` module (`needed_models`):
 * The list of model atmospheres to compute with PRISMAS is now written to `<output_name>_<grid>_tocompute.dat` (formerly `_needed.dat`), and the returned key `'needed_file'` is renamed to `'tocompute_file'`.
-* `<output_name>_<grid>_missing.dat` now lists every grid entry needed by SPAMMS (formerly only those inside the grid): its model atmosphere if it is inside the grid, `-` if it is outside it, and `dummy` for the dummy entries (disk patches), which are still neither plotted nor computed. The entries are sorted by increasing *T*<sub>eff</sub> (then log *g*, composition and microturbulence) instead of alphabetically.
-* The SPAMMS grid check (`-c`) is run on every core allocated to the process (all the cores of the computer, or only those assigned to the job by HTCondor / Slurm) instead of a fixed number.
+* `<output_name>_<grid>_missing.dat` now lists every grid entry needed by SPAMMS, whereas it formerly listed only those inside the grid. For each entry, the file gives its model atmosphere if the entry is inside the grid, `-` if it is outside the grid, and `dummy` for the dummy entries (disk patches). The dummy entries are still neither plotted nor computed. The entries are sorted by increasing *T*<sub>eff</sub> (then log *g*, composition and microturbulence) instead of alphabetically.
+* The SPAMMS grid check (`-c`) now runs on every core allocated to the process instead of on a fixed number of cores. These are all the cores of the computer, or only those assigned to the job by HTCondor / Slurm.
 * Larger grid figure (6.69 × 4.8 in): larger grid nodes, needed entries drawn above them, entries outside the grid shown as circled red crosses, and the legend placed above the axes.
 
 Changes in the `prismas` module (TLUSTY grid, `'T'`):
-* The selection catalog `T_OSTAR02+BSTAR06models.dat` now includes the BSTAR2006 models at 28000 K. In the overlap of both subgrids (27500-30000 K) the OSTAR2002 models are used, except for 27000 K < *T*<sub>eff</sub> < 27500 K, which is interpolated between the BSTAR2006 models at 27000 and 28000 K so that models of different subgrids are never mixed.
-* New section *TLUSTY subgrids and their overlap* in the [`prismas` README](READMEs/prismas_README.md#tlusty-subgrids-and-their-overlap), explaining which subgrid is used at each temperature.
+* The selection catalog `T_OSTAR02+BSTAR06models.dat` now includes the BSTAR2006 models at 28000 K. In the overlap of both subgrids (27500-30000 K), the OSTAR2002 models are used. The exception is the range 27000 K < *T*<sub>eff</sub> < 27500 K, which is interpolated between the BSTAR2006 models at 27000 and 28000 K, so that models of different subgrids are never mixed.
+* New section *TLUSTY subgrids and their overlap* in the [`prismas` README](READMEs/prismas_README.md#tlusty-subgrids-and-their-overlap), which explains the subgrid used at each temperature.
 
 Changes in the `prismas` module (`rename_tars`):
-* TLUSTY archives of different subgrids with the same *T*<sub>eff</sub>, log *g* and Z / Z<sub>☉</sub> (e.g. `G30000g300v10` and `BG30000g300v2`), which would get the same name, are now both kept: a warning is issued and the subgrid tag is appended to each name (`..._OSTAR02.tar.gz` and `..._BSTAR06.tar.gz`). Before, only the first one in alphabetical order (the BSTAR2006 archive) was renamed and the other was skipped. Archives with a subgrid tag are recognized as already renamed (`'done'`) in later runs.
+* TLUSTY archives of different subgrids with the same *T*<sub>eff</sub>, log *g* and Z / Z<sub>☉</sub> (e.g. `G30000g300v10` and `BG30000g300v2`) would receive the same name. Both archives are now kept, a warning is issued, and the subgrid tag is appended to each name (`..._OSTAR02.tar.gz` and `..._BSTAR06.tar.gz`). Previously, only the first archive in alphabetical order (the BSTAR2006 archive) was renamed, and the other was skipped. Archives with a subgrid tag are recognized as already renamed (`'done'`) in later runs.
 
 Other changes:
 * Legend of the grid figure built from paired symbols and labels.
-* `prismas` README and demo notebook updated to the new file names, keys, catalog and subgrid tags; the demo now runs the SPAMMS grid check with a *mock* SPAMMS script when no SPAMMS installation is available.
-* Module READMEs: **Inputs:** label before the parameter table of every function.
-* `tex` demo: expected query warnings captured and printed without internal paths.
+* `prismas` README and demo notebook updated to the new file names, keys, catalog and subgrid tags. The demo now runs the SPAMMS grid check with a *mock* SPAMMS script when no SPAMMS installation is available.
+* Module READMEs: new **Inputs:** label before the parameter table of every function.
+* `tex` tutorial: the expected query warnings are captured and printed without internal paths.
 
 
 ### 7.1.5. v1.2.2 — Calar Alto Weather and Horizon Dip
 *Released on 2026-11-09.*
 
 Changes in the `obs` module (`night_info`, `visibility`):
-* Sunset and sunrise now take into account the dip of the horizon at the elevation *h* of the observatory: the center of the Sun is at −(0.833 + 0.0293 √*h*)° (*h* in meters), instead of −0.833° (sea level). At the ORM and the OT (*h* ≈ 2400 m) the Sun sets at −2.27°, about 7 min later than before, and rises about 7 min earlier, so `'sunset'`, `'sunrise'` and `'night_hours'` (and the time grid of `visibility`, which runs from sunset to sunrise) change accordingly. 
-* The twilights (−6°, −12° and −18°), the dark time and the observable windows and hours of the targets are not changed: the twilights depend on the depth of the Sun below the local horizontal plane, not on the visible horizon (see the *Notes* of `night_info`).
+* Sunset and sunrise now take into account the dip of the horizon at the elevation *h* of the observatory. At these instants, the center of the Sun is at −(0.833 + 0.0293 √*h*)° (*h* in meters) instead of −0.833° (sea level). At the Roque de los Muchachos (ORM) and Teide (OT) observatories (*h* ≈ 2400 m), the Sun therefore sets at −2.27°, about 7 min later than before, and rises about 7 min earlier. As a consequence, `'sunset'`, `'sunrise'` and `'night_hours'` change accordingly, and so does the time grid of `visibility`, which runs from sunset to sunrise.
+* The twilights (−6°, −12° and −18°), the dark time, and the observable windows and hours of the targets remain unchanged. The reason is that the twilights depend on the depth of the Sun below the local horizontal plane, not on the visible horizon (see the *Notes* of `night_info`).
 
 Changes in the `obs` module (`binaralt`):
-* Live weather for the Calar Alto Observatory (`"CAHA"`): temperature, humidity, wind speed and direction, rain and dust from the automatic weather station, and the seeing of the RoboDIMM monitor, read from the data of the [Seeing and Extinction Monitor](https://www.caha.es/instruments/seeing-and-extinction-monitor) page. The weather limits, box alerts and alarm also apply to it.
-* Every weather reading is shown with its unit (the GTC temperature now uses the degree sign, °C), and the precipitation is always shown as `True` or `False`, whether the station gives a yes/no state or a rain amount (`False` only for an amount of 0, e.g. `0.0 mm`).
-* The default *Sunset / Sunrise altitude* is computed from the elevation of the selected observatory, with the same definition as `night_info` (e.g., −2.27° at the ORM and the OT), and recomputed when the observatory or its elevation changes.
-* Exposures are scheduled by default in dark time, between the evening and morning astronomical twilights (formerly between sunset and sunrise), the same criterion as the observable time of `panorama.obs`.
+* Live weather for the Calar Alto Observatory (`"CAHA"`). BinarAlt reads the temperature, humidity, wind speed and direction, rain and dust of the automatic weather station, and the seeing of the RoboDIMM monitor, from the data of the [Seeing and Extinction Monitor](https://www.caha.es/instruments/seeing-and-extinction-monitor) page. The weather limits, box alerts and alarm also apply to this observatory.
+* Every weather reading is shown with its unit, and the GTC temperature now uses the degree sign (°C). The precipitation is always shown as `True` or `False`, whether the station gives a yes/no state or a rain amount. A rain amount is shown as `False` only if it is 0 (e.g. `0.0 mm`).
+* The default *Sunset / Sunrise altitude* is computed from the elevation of the selected observatory, with the same definition as `night_info` (e.g. −2.27° at the ORM and the OT). It is recomputed when the observatory or its elevation changes.
+* By default, exposures are now scheduled in dark time, between the evening and morning astronomical twilights, instead of between sunset and sunrise. This is the same criterion as that of the observable time of `panorama.obs`.
 
 Other changes:
 * `obs` README and BinarAlt user guide ([`READMEs/BinarAlt_UserGuide.pdf`](READMEs/BinarAlt_UserGuide.pdf)) updated with the Calar Alto weather station, the new definition of sunset and sunrise and the new scheduling defaults.
+
+
+### 7.1.6. v1.2.3 — Tutorials
+*Released on 2026-11-27.*
+
+The demo notebooks become tutorials (`Tutorials/<module>_tutorial.ipynb`, formerly `Demos/<module>_demo.ipynb`), which explain every public function of each module instead of only running it:
+* One section per group of functions and one subsection per function, with inverse pairs (e.g. `wl2kmps` / `kmps2wl`) sharing a subsection. Each subsection has four blocks: *Physical background* (equations, assumptions and limits of validity, or *Background* with the scientific context for the instrumental tools), *Usage*, *Example* and *Interpretation* of the results.
+* Explanatory figures made in the notebooks (e.g. the error of the non-relativistic Doppler formula).
+* Each tutorial ends with the references cited in it, in A&A format.
+* The tutorials show the typical use of the functions, whereas the particular cases and input checks are documented in the *Notes* of the docstrings and in the module READMEs.
+
+Changes in the `obs` module (`periodic_event`, `obs_phase`, `obs_phase_night`):
+* BREAKING: new optional argument `bjd0` (reference epoch as a BJD<sub>TDB</sub>), placed before `hjd0` and `jd0`. Calls that passed `hjd0`, `jd0` or the following arguments by position must now pass them by name. The priority is `bjd0` > `hjd0` > `jd0`, and a warning is issued if several are given.
+* Fixed: the same reference epoch gave different phases and events when it was given as `jd0` instead of `hjd0`. The cause was that the ephemeris was applied linearly in JD, which ignores the change of the light-travel time along the year (up to ±8.3 min). The reference epoch is now always converted to BJD<sub>TDB</sub> at that instant, and phases and events are computed in BJD<sub>TDB</sub>, the time stamp in which the period is constant. Therefore, the three time stamps of the same epoch give the same results. Results computed from `jd0` change by up to a few minutes, whereas those computed from `hjd0` change by the heliocentric–barycentric difference (a few seconds).
+* New keys: `'bjd0'` in the three functions; `'events_bjd'` and `'events_jd'` in `periodic_event`; `'times_bjd'` in `obs_phase`; and `'times_bjd'`, `'times_hjd'` and `'times_jd'` (start and end of the observable window of each night) in `obs_phase_night`.
+* `fits_catalog`: the observing night of HERMES now changes at 10 UTC (was 09 UTC).
+
+Changes in the `obs` module (`night_info`, `visibility`, `binaralt`):
+* The dip of the horizon is now computed with the exact coefficient 1.76′ √*h* = 0.02933° √*h* (was 0.0293° √*h*). Sunset and sunrise change by less than 0.5 s.
+
+Changes in the `units` module (`logg_correction`, `eddington`, `vescape`):
+* The electron-scattering opacity is now computed from the Thomson cross-section and the atomic mass unit of `astropy.constants`, κ<sub>e</sub> = σ<sub>T</sub> (1 + X) / (2 m<sub>u</sub>) ≈ 0.2003 (1 + X) cm<sup>2</sup> g<sup>−1</sup>, instead of the rounded value 0.20 (1 + X). Γ<sub>e</sub>, L<sub>edd</sub> and g<sub>rad</sub> change by 0.16 %.
+* `vescape`: if v sin i ≥ v<sub>esc,rad</sub>, the function now issues a warning and returns `NaN` for `'v_esc_eff'`, as `eddington` does for `'logg_eff'` beyond the ΩΓ limit, instead of raising a `ValueError`. The error messages identify the argument `vsini`.
+
+Other changes:
+* The folder `Demos/` is renamed `Tutorials/`, with the input data in `Tutorials/data_and_results/<module>/data/`. The optional `demos` extra of `pyproject.toml` is renamed `tutorials` (`pip install -e ".[tutorials]"`).
+* Module READMEs: new **Tutorial:** line in the *Function Reference* of every function, with the section of the tutorial that explains the function. Section *6. Demo* is replaced by *6. Tutorial*, and the references of the tutorials are added to the *References* section.
+* Main README: new section *6. Tutorials* (contents of the tutorials and table of notebooks), and updated repository structure and installation of the `tutorials` extra.
+* Contributing and code conventions ([`READMEs/conventions_README.md`](READMEs/conventions_README.md)): new section *2.15. Tutorials* (structure, blocks, level, examples, explanatory figures and references), **Tutorial:** label in the module READMEs (section 2.14) and checks of the tutorials (section 2.17).
+* Sub- and superscripts of the READMEs and tutorials are now rendered on GitHub and Jupyter. The READMEs use HTML `<sub>`/`<sup>` tags (e.g. T<sub>eff</sub>, cm s<sup>−2</sup>), and the Markdown cells of the tutorials use inline LaTeX (sections 2.14 and 2.15 of the conventions).
+* Minor revisions of some comments and functions.
+* The writing of the READMEs, docstrings and tutorials was revised (short and clear sentences, connectors only where they clarify, present tense), without changes to the scientific content (new section *2.16. Writing Style* of the conventions).
+* Input validation: every argument is now checked with the shared helpers of `support/` instead of inline checks, so that the same argument gives the same error message in the whole package (section 2.9 of the conventions). These helpers are `_check_real`, the new `_check_integer`, `_check_path`, `_check_string` and `_check_instance`, `_check_bool` (now in `support/units/units_support.py`), `_check_input_file`, `_check_output_file` (with optional argument name and label) and `_check_array`, which accepts arrays with any number of dimensions. `fits_catalog` validates its data directory with `_check_directory` of `prismas`.
+* `tex`: `nobib`, `missingbib` and `dupbib` read the `.aux` and `.bib` files with the shared helpers `_read_cited_keys` and `_read_bib_entries`. The warnings of `tex` and of the continuum fit of `spec` point to the calling line (`stacklevel=2`).
+* `units` tutorial: new example of `air2vac` (Sect. 1.3). `LICENSE`: the citation clause refers to Section 9 (*How to Cite*) of this README.
+* `.gitignore`: the outputs of the tutorials (`Tutorials/data_and_results/*/results/`) are ignored.
 
 ---
 <br>
 
 ## 8. Contributing and Code Conventions
 
-New modules and changes to existing code must follow the PANORAMA development conventions, described in detail in [`READMEs/conventions_README.md`](READMEs/conventions_README.md): how to add a module, module and function layout, imports, code style, file handling, input validation, docstrings, returned results, figures, module READMEs, demos and checks.
+New modules and changes to existing code must follow the PANORAMA development conventions, described in detail in [`READMEs/conventions_README.md`](READMEs/conventions_README.md). This document covers how to add a module, the module and function layout, imports, code style, file handling, input validation, docstrings, returned results, figures, module READMEs, tutorials and checks.
 
 In short:
-* **Public vs. internal code:** only the functions of `src/panorama/<module>.py` without a leading underscore are public (they are exposed as `panorama.<function>`); everything else (helpers and classes under `support/`, their methods, callbacks and nested functions) starts with an underscore, is internal and may change without notice.
-* **Unique names:** function names must be unique across modules, since all of them share the `panorama` namespace.
-* **Reference implementation:** the `tex` module (`tex.py`, `tex_README.md` and `tex_demo.ipynb`) is the model for new code, documentation and demos.
+* **Public vs. internal code:** only the functions of `src/panorama/<module>.py` without a leading underscore are public, and they are exposed as `panorama.<function>`. Everything else starts with an underscore, is internal and may change without notice. This includes the helpers and classes under `support/`, their methods, callbacks and nested functions.
+* **Unique names:** function names must be unique across modules, because all of them share the `panorama` namespace.
+* **Reference implementation:** the `tex` module (`tex.py`, `tex_README.md` and `tex_tutorial.ipynb`) is the model for new code and documentation. In addition, `units_tutorial.ipynb` is the model for the physical explanations of the tutorials.
 
 ---
 <br>
 
 ## 9. How to Cite
 
-If you use PANORAMA in your research, please cite the reference publication (placeholder, to be replaced by the ADS entry once the paper is published):
+If you use PANORAMA in your research, please cite the reference publications. The entry below is a placeholder, to be replaced by the ADS entry once the paper is published:
 
 ```bibtex
 @ARTICLE{PANORAMA_Reference,
@@ -299,27 +353,27 @@ Some modules implement methods published by other authors (e.g. IACOB-BROAD) or 
 ## 10. License
 
 ### 10.1. Summary
-PANORAMA is distributed under the terms of the **MIT License with an additional citation requirement**. The full text is given in the [LICENSE](LICENSE) file; in short:
+PANORAMA is distributed under the terms of the **MIT License with an additional citation requirement**. The full text is given in the [LICENSE](LICENSE) file, and its main terms are summarized below:
 
 * **You may** use, copy, modify, merge, publish, distribute, sublicense and sell copies of the software, free of charge.
 * **You must**:
   * keep the copyright notice and the license text in all copies or substantial portions of the software;
-  * cite the reference publication given in [Section 9](#9-how-to-cite) in any academic, scientific or technical publication, presentation or public dissemination of results obtained in whole or in part with PANORAMA.
+  * cite the reference publications given in [Section 9](#9-how-to-cite) in any academic, scientific or technical publication, presentation or public dissemination of results obtained in whole or in part with PANORAMA.
 * **No warranty:** the software is provided "as is", without warranty of any kind, and the authors are not liable for any claim or damage arising from its use.
 
-This summary is for convenience only; the [LICENSE](LICENSE) file is the legally binding text. Because of the citation clause, the license is not the standard MIT License; it is declared in `pyproject.toml` as `LicenseRef-MIT-Citation`.
+This summary is for convenience only, and the [LICENSE](LICENSE) file is the legally binding text. Because of the citation clause, the license is not the standard MIT License. It is therefore declared in `pyproject.toml` as `LicenseRef-MIT-Citation`.
 
 <br>
 
 ### 10.2. Citation Requirement
-The reference publication that the [LICENSE](LICENSE) file requires to be cited is given, with its BibTeX entry, in [Section 9](#9-how-to-cite). Methods implemented from other authors' work should also be cited as indicated in the corresponding module README (see [`READMEs/`](READMEs) folder).
+The reference publications that the [LICENSE](LICENSE) file requires to be cited are given, with their BibTeX entries, in [Section 9](#9-how-to-cite). The methods implemented from the work of other authors should also be cited as indicated in the corresponding module README (see the [`READMEs/`](READMEs) folder).
 
 ---
 <br>
 
 ## 11. AI Usage Disclaimer
 
-Artificial intelligence (AI) tools have been used during the development of PANORAMA to search for bugs in the functions and to improve the code comments and docstrings. All AI-generated suggestions have been carefully reviewed by the developers before being incorporated into the package.
+Artificial intelligence (AI) tools have been used during the development of PANORAMA to search for bugs in the functions and to improve the code comments, docstrings and READMEs. All AI-generated suggestions have been carefully reviewed by the developers before being incorporated into the package.
 
 ---
 <br>

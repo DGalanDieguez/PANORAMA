@@ -1,11 +1,11 @@
 """
-Internal helpers of the package initialization file ('panorama/__init__.py'):
-detection of the public functions of each submodule and their exposure at
-the package level.
+Internal helpers of the package initialization file ('panorama/__init__.py').
+They detect the public functions of each submodule and expose them at the
+package level.
 
 Conventions shared by every function in this module:
-    - Functions are private (leading underscore); they are used only by
-      'panorama/__init__.py' when the package is imported, and are not
+    - Functions are private (leading underscore). They are used only by
+      'panorama/__init__.py' when the package is imported, and they are not
       exposed at the package level.
     - Public functions are the functions defined in a submodule whose names
       do not start with an underscore.
@@ -50,8 +50,8 @@ def _get_public_functions(
         - Functions whose names start with an underscore are private and are
           not included.
 
-        - Functions imported into the namespace of the module from elsewhere
-          are not included.
+        - Functions imported into the namespace of the module from other
+          modules are not included.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -109,7 +109,7 @@ def _public_functions(
     -------
         functions_by_module : dict[str, dict[str, FunctionType]]
             A dictionary keyed by submodule name; each value is a dictionary
-            keyed by function name whose values are the function objects.
+            keyed by function name, whose values are the function objects.
 
     ------
     Raises
@@ -125,36 +125,37 @@ def _public_functions(
     -----
     Notes
     -----
-        - Kept in a function (rather than a loop at module level) so that its
-          loop variables stay local and never leak into the 'panorama'
-          namespace as spurious public attributes.
+        - This logic is kept in a function, rather than in a loop at module
+          level, so that its loop variables stay local. Therefore, they never
+          leak into the 'panorama' namespace as spurious public attributes.
 
         - If two submodules define a function with the same name, the one
-          from the submodule that comes later alphabetically is kept and a
+          from the submodule that comes later alphabetically is kept, and a
           warning is issued.
 
-        - Functions whose names are reserved are not exposed at the package
-          level (a warning is issued); they remain available as
+        - Functions with reserved names are not exposed at the package level,
+          and a warning is issued. These functions remain available as
           'panorama.<submodule>.<function>'.
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     import importlib
     import warnings
 
 
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_instance, _check_string
+
+
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(package_name, str):
-        raise TypeError(f"Package name 'package_name' must be a string. Got {type(package_name).__name__}.")
-    elif not package_name.strip():
-        raise ValueError(f"Package name 'package_name' must be a non-empty string. Got '{package_name}'.")
+    package_name = _check_string(package_name, "package_name", "Package name")
     #
     if not isinstance(submodule_names, list) or not all(isinstance(name, str) for name in submodule_names):
         raise TypeError(f"Submodule names 'submodule_names' must be a list of strings. Got {type(submodule_names).__name__}.")
     #
-    if not isinstance(namespace, dict):
-        raise TypeError(f"Package namespace 'namespace' must be a dictionary (the globals() of the package). Got {type(namespace).__name__}.")
+    namespace = _check_instance(namespace, "namespace", "Package namespace", dict, "a dictionary (the globals() of the package)")
     #
     if not isinstance(reserved_names, frozenset) or not all(isinstance(name, str) for name in reserved_names):
         raise TypeError(f"Reserved names 'reserved_names' must be a frozenset of strings. Got {type(reserved_names).__name__}.")

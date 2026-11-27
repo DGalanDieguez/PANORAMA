@@ -16,7 +16,7 @@
 3. [Function Reference](#3-function-reference)
 4. [Dependencies](#4-dependencies)
 5. [Internal Structure](#5-internal-structure)
-6. [Demo](#6-demo)
+6. [Tutorial](#6-tutorial)
 7. [References](#7-references)
 
 ---
@@ -24,21 +24,21 @@
 
 ## 1. Overview
 
-`tex` collects small tools for the final stages of a spectroscopic project on (massive) stars:
+`tex` provides tools for the final stages of a spectroscopic project on (massive) stars:
 
-* **Bibliography:** entries of a `.bib` file never cited in the compiled manuscript, citations without a `.bib` entry, and duplicated entries (same key, or same paper stored under different keys).
-* **Catalog queries:** all the columns of a VizieR catalog, or the coordinates, spectral type, B and V magnitudes and parallax from SIMBAD, for a list of targets.
-* **Figures:** saving a figure together with a pickle copy, and reopening it later to change labels, limits or annotations without rerunning the analysis.
+* **Bibliography:** identification of the `.bib` entries that are never cited in the compiled manuscript, of the citations without a `.bib` entry and of duplicated entries. Duplicated entries share the same key or store the same paper under different keys.
+* **Catalog queries:** retrieval of all the columns of a VizieR catalog for a list of targets, or of their coordinates, spectral types, B and V magnitudes and parallaxes from SIMBAD.
+* **Figures:** saving of a figure together with a pickle copy. The copy can be reopened later to change labels, limits or annotations without rerunning the analysis.
 
 <br>
 
 **Conventions shared by the module:**
-* File arguments (inputs and outputs) accept a `str` or a `pathlib.Path`; functions that return paths return `pathlib.Path` objects. Output directories are never created: they must exist.
-* Bibliography checks read the `.aux` file of a full compilation (LaTeX + BibTeX/Biber + LaTeX) and support both BibTeX (`\citation`) and biblatex (`\abx@aux@cite`, with or without the refsection argument). `@string`, `@comment` and `@preamble` blocks of the `.bib` file are not entries and are ignored.
-* Object names can be given as a non-empty Python list or as a text file with the names in the first column (`#` comments, empty lines and any further columns are ignored; names with spaces are written with underscores, e.g. `HD_91316`). Names are normalized before querying: underscores are replaced by spaces and repeated spaces are collapsed (`HD_91316` → `HD 91316`, `BD+60_2522` → `BD+60 2522`).
-* Catalog queries require internet access. Objects not found and failed queries are kept with empty values (`nan` / `''`), so the output preserves the input order; failed queries (and, in SIMBAD, objects not found) issue a warning.
-* Figures are saved following the PANORAMA A&A conventions: labels aligned, `bbox_inches='tight'`, `pad_inches=0.01`, 500 dpi by default, plus a pickle copy.
-* All functions validate their inputs before computing (`TypeError` for wrong types, `FileNotFoundError` / `IsADirectoryError` / `NotADirectoryError` / `PermissionError` for paths, `ValueError` for invalid values, including empty or non-finite ones). Error messages name the meaning of the argument, the argument and, when relevant, its unit (e.g. `Column width 'col_width' (in characters) must be positive.`).
+* Input and output file arguments accept a `str` or a `pathlib.Path`. Functions that return paths return `pathlib.Path` objects. Output directories are never created and must therefore exist.
+* Bibliography checks read the `.aux` file of a full compilation (LaTeX + BibTeX/Biber + LaTeX). They support both the BibTeX format (`\citation`) and the biblatex format (`\abx@aux@cite`), with or without the refsection argument. The `@string`, `@comment` and `@preamble` blocks of the `.bib` file are not bibliography entries and are ignored.
+* Object names are given either as a non-empty Python list or as a text file with the names in the first column. In the file, `#` comments, empty lines and any further columns are ignored. Names that contain spaces are written with underscores (e.g. `HD_91316`). Before the query, the names are normalized: underscores are replaced by spaces, and repeated spaces are collapsed (`HD_91316` → `HD 91316`, `BD+60_2522` → `BD+60 2522`).
+* Catalog queries require internet access. Objects that are not found and objects whose query fails are kept with empty values (`nan` / `''`), so that the output preserves the input order. A failed query issues a warning, and so does an object that is not found in SIMBAD.
+* Figures are saved following the PANORAMA A&A conventions (aligned labels, `bbox_inches='tight'`, `pad_inches=0.01` and 500 dpi by default), together with a pickle copy.
+* All functions validate their inputs before any computation. They raise `TypeError` for wrong types, `FileNotFoundError` / `IsADirectoryError` / `NotADirectoryError` / `PermissionError` for invalid paths and `ValueError` for invalid values, including empty or non-finite ones. Error messages state the meaning of the argument, its name and, when relevant, its unit (e.g. `Column width 'col_width' (in characters) must be positive.`).
 
 ---
 <br>
@@ -76,7 +76,7 @@
 
 ## 3. Function Reference
 
-Each function lists its arguments in an **Inputs** table and its outputs in a **Returns** table. For functions that return a dictionary, the first row is the dictionary itself and the following rows are its keys (nested keys are written as `[name]['key']` or `'outer'[name]['key']`).
+The arguments of each function are listed in an **Inputs** table and its outputs in a **Returns** table. Each entry ends with a link to the section of the module tutorial that explains the physical background, usage and results of the function. For functions that return a dictionary, the first row is the dictionary itself and the following rows are its keys. Nested keys are written as `[name]['key']` or `'outer'[name]['key']`.
 
 ### `nobib`
 ```python
@@ -85,7 +85,7 @@ nobib(
       bib_file : str | Path
     ) -> list[str]
 ```
-Compares the citation keys of the compiled document (`.aux` file) with the keys defined in the `.bib` file and returns those never cited. Keys are compared case-sensitively, as LaTeX does. If the document uses `\nocite{*}`, a warning is issued and only explicit citations are compared. Typical use: cleaning an ADS-exported `.bib` file before submission. See [`missingbib`](#missingbib) for the opposite check and [`dupbib`](#dupbib) for duplicated entries.
+Compares the citation keys of the compiled document (`.aux` file) with the keys defined in the `.bib` file and returns those that are never cited. Keys are compared case-sensitively, as LaTeX does. If the document uses `\nocite{*}`, a warning is issued and only explicit citations are compared. A typical application is the cleaning of a `.bib` file exported from the NASA Astrophysics Data System (ADS) before submission. The opposite check is performed by [`missingbib`](#missingbib), and duplicated entries are identified by [`dupbib`](#dupbib).
 
 **Inputs:**
 
@@ -102,6 +102,8 @@ Compares the citation keys of the compiled document (`.aux` file) with the keys 
 
 **Raises:** `TypeError`, `FileNotFoundError`, `IsADirectoryError` or `PermissionError` for invalid paths.
 
+**Tutorial:** [`tex_tutorial.ipynb`](../Tutorials/tex_tutorial.ipynb), Sect. 1.1 — entries never cited.
+
 <br>
 
 ### `missingbib`
@@ -111,7 +113,7 @@ missingbib(
            bib_file : str | Path
     ) -> list[str]
 ```
-Opposite check of `nobib`: keys cited in the document but not defined in the `.bib` file, which produce "Citation undefined" warnings and `?` marks in the PDF. Keys are compared case-sensitively, as LaTeX does (`sana2012` does not match `Sana2012`). The `\nocite{*}` wildcard is ignored without warning.
+Performs the check opposite to that of `nobib`. The function returns the keys that are cited in the document but not defined in the `.bib` file. These keys produce "Citation undefined" warnings and `?` marks in the PDF. Keys are compared case-sensitively, as LaTeX does, so `sana2012` does not match `Sana2012`. The `\nocite{*}` wildcard is ignored without a warning.
 
 **Inputs:**
 
@@ -128,6 +130,8 @@ Opposite check of `nobib`: keys cited in the document but not defined in the `.b
 
 **Raises:** `TypeError`, `FileNotFoundError`, `IsADirectoryError` or `PermissionError` for invalid paths.
 
+**Tutorial:** [`tex_tutorial.ipynb`](../Tutorials/tex_tutorial.ipynb), Sect. 1.2 — citations without an entry.
+
 <br>
 
 ### `dupbib`
@@ -136,7 +140,7 @@ dupbib(
        bib_file : str | Path
     ) -> dict[str, dict]
 ```
-Finds keys defined more than once (case-insensitive, as BibTeX treats them; BibTeX stops with "Repeated entry" and biblatex silently keeps the first one) and DOIs shared by several keys, a common situation when merging `.bib` files from different projects. DOIs, given in braces or in quotes, are compared case-insensitively after removing any `https://doi.org/` (or `dx.doi.org`) prefix.
+Finds the keys defined more than once and the DOIs shared by several keys, a situation that is common when `.bib` files from different projects are merged. Keys are compared case-insensitively, because BibTeX treats them in this way. Duplicated keys make BibTeX stop with a "Repeated entry" error, whereas biblatex silently keeps the first entry. DOIs can be given in braces or in quotes. They are compared case-insensitively after the removal of any `http://` or `https://` prefix to `doi.org/` or `dx.doi.org/`. In contrast to `nobib` and `missingbib`, which compare keys case-sensitively, `dupbib` reports keys such as `Sana2012` and `sana2012` as duplicates.
 
 **Inputs:**
 
@@ -149,10 +153,12 @@ Finds keys defined more than once (case-insensitive, as BibTeX treats them; BibT
 | Return | Type | Description |
 |---|---|---|
 | `results_dict` | `dict[str, dict]` | Dictionary with the keys below. |
-| `'keys'` | `dict[str, int]` | `{key: number of occurrences}` for keys defined more than once (case-insensitive; first spelling found). Empty dictionary if there are no duplicated keys. |
+| `'keys'` | `dict[str, int]` | `{key: number of occurrences}` for keys defined more than once (case-insensitive comparison; first spelling found). Empty dictionary if there are no duplicated keys. |
 | `'dois'` | `dict[str, list[str]]` | `{normalized DOI: [keys]}` for DOIs shared by more than one entry. Empty dictionary if there are no duplicated DOIs. |
 
 **Raises:** `TypeError`, `FileNotFoundError`, `IsADirectoryError` or `PermissionError` for invalid paths.
+
+**Tutorial:** [`tex_tutorial.ipynb`](../Tutorials/tex_tutorial.ipynb), Sect. 1.3 — duplicated entries.
 
 <br>
 
@@ -165,7 +171,7 @@ queryviz(
          col_width   : int = 15
     ) -> None
 ```
-Queries a VizieR catalog for each object, requesting all its columns and keeping the first row returned (the first match within the default search radius; check crowded fields). Writes a table with `Object` followed by every catalog column (names taken from the first successful query), left-aligned and padded to `col_width` characters, in the order of the input. Values longer than `col_width` are not truncated and merge with the next column, so use wider columns for catalogs with long fields. Objects without data get `nan` in every column; queries that raise an error also issue a warning.
+Queries a VizieR catalog for each object and requests all its columns. The function keeps the first row returned, i.e. the first match within the default search radius of `astroquery.vizier`, and it does not set this radius. In crowded fields, this match must be checked. VizieR resolves the object names with Sesame, the name resolver of the Centre de Données astronomiques de Strasbourg (CDS). Sesame queries SIMBAD, NED and VizieR. The output table contains the column `Object`, followed by every catalog column with the names taken from the first successful query. The columns are left-aligned and padded to `col_width` characters, and the rows follow the order of the input. Values longer than `col_width` are not truncated and merge with the next column. Therefore, catalogs with long fields require wider columns. Objects without data get `nan` in every column, and queries that raise an error also issue a warning.
 
 **Inputs:**
 
@@ -174,7 +180,7 @@ Queries a VizieR catalog for each object, requesting all its columns and keeping
 | `input_file` | `str \| Path \| list[str]` | — | Non-empty list of object names, or text file with the names in the first column. |
 | `catalog` | `str` | — | VizieR catalog identifier (e.g. `I/239/hip_main`, `I/355/gaiadr3`, `B/mk/mktypes`). |
 | `output_file` | `str \| Path` | `"vizier_output.txt"` | Output file (its directory must exist). |
-| `col_width` | `int` | `15` | Fixed column width [characters]; must be positive. |
+| `col_width` | `int` | `15` | Fixed column width [characters]; positive. |
 
 **Returns:**
 
@@ -183,6 +189,8 @@ Queries a VizieR catalog for each object, requesting all its columns and keeping
 | `None` | `None` | The results are written to `output_file`. |
 
 **Raises:** `TypeError` for wrong types; `FileNotFoundError`, `IsADirectoryError`, `NotADirectoryError` or `PermissionError` for invalid paths; `ValueError` if the list is empty or contains empty names, the file contains no names, `catalog` is empty or `col_width` is not positive; `RuntimeError` if every query fails or returns no data.
+
+**Tutorial:** [`tex_tutorial.ipynb`](../Tutorials/tex_tutorial.ipynb), Sect. 2.1 — VizieR catalogs.
 
 <br>
 
@@ -193,14 +201,14 @@ querysimbad(
             output_file : str | Path | None = None
     ) -> dict[str, dict]
 ```
-Retrieves from SIMBAD the main identifier, ICRS coordinates (epoch J2000; degrees and sexagesimal), spectral type, Johnson B and V magnitudes, the observed B − V color and the parallax of each object. Works with both the TAP-based astroquery interface (≥ 0.4.8) and the legacy one. Objects not found and failed queries issue a warning and keep empty values. Since (B − V)₀ ≈ −0.26 to −0.32 mag for OB stars, `B-V` gives a first estimate of E(B − V) and A_V ≈ 3.1 E(B − V). SIMBAD spectral types are heterogeneous compilations: for OB stars prefer homogeneous classifications (e.g. GOSSS, IACOB) when available.
+Retrieves from SIMBAD the main identifier, ICRS coordinates (epoch J2000), spectral type, Johnson B and V magnitudes, observed B − V color and parallax of each object. The coordinates are given both in degrees and in sexagesimal format. The function works with both the TAP-based astroquery API (≥ 0.4.8) and the legacy API. An object that is not found, or whose query fails, issues a warning and keeps empty values. Because (B − V)<sub>0</sub> ≈ −0.26 to −0.32 mag for O and early-B stars, `B-V` provides a first estimate of the color excess E(B − V) and of the extinction A<sub>V</sub> ≈ 3.1 E(B − V). SIMBAD spectral types are compiled from sources of heterogeneous quality. For OB stars, homogeneous classifications (e.g. GOSSS, IACOB) are preferable when they are available.
 
 **Inputs:**
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `input_file` | `str \| Path \| list[str]` | — | Non-empty list of object names, or text file with the names in the first column. |
-| `output_file` | `str \| Path \| None` | `None` | Tab-separated output file (`Object` followed by the keys below); if `None`, results are only returned. |
+| `output_file` | `str \| Path \| None` | `None` | Tab-separated output file (`Object` followed by the keys below); if `None`, the results are returned but not written. |
 
 **Returns:**
 
@@ -220,6 +228,8 @@ Retrieves from SIMBAD the main identifier, ICRS coordinates (epoch J2000; degree
 
 **Raises:** `TypeError` for wrong types; `FileNotFoundError`, `IsADirectoryError`, `NotADirectoryError` or `PermissionError` for invalid paths; `ValueError` if the list is empty or contains empty names, or the file contains no names; `RuntimeError` if SIMBAD cannot be configured (e.g. no internet access).
 
+**Tutorial:** [`tex_tutorial.ipynb`](../Tutorials/tex_tutorial.ipynb), Sect. 2.2 — SIMBAD: spectral types, photometry and color excess.
+
 <br>
 
 ### `read_pkl`
@@ -229,7 +239,7 @@ read_pkl(
          show     : bool = True
     ) -> Figure
 ```
-Loads a pickled `matplotlib` figure (registered again with `pyplot`), optionally displays it, and returns it so that it can be edited and saved again (e.g. with `savefig_pkl`). Only open pickle files from trusted sources, since unpickling can execute arbitrary code. Pickled figures are tied to the `matplotlib` version that created them, and figures made with LaTeX text need LaTeX and the same preamble packages to be drawn again. With a non-interactive backend (e.g. `Agg`), `show=True` does not open any window; with the inline backend of Jupyter, the figure is shown in the notebook.
+Loads a pickled `matplotlib` figure, which is registered again with `pyplot`. The function optionally displays the figure and returns it, so that it can be edited and saved again (e.g. with `savefig_pkl`). Only pickle files from trusted sources should be opened, because unpickling can execute arbitrary code. Pickled figures are tied to the `matplotlib` version that created them. In addition, figures made with LaTeX text need LaTeX and the same preamble packages to be drawn again. With a non-interactive backend (e.g. `Agg`), `show=True` opens no window, whereas with the inline backend of Jupyter the figure is shown in the notebook.
 
 **Inputs:**
 
@@ -242,9 +252,11 @@ Loads a pickled `matplotlib` figure (registered again with `pyplot`), optionally
 
 | Return | Type | Description |
 |---|---|---|
-| `fig` | `Figure` | The loaded `matplotlib.figure.Figure`, which can be modified (labels, limits, annotations...) and saved again. |
+| `fig` | `Figure` | The loaded `matplotlib.figure.Figure`, which can be modified (e.g. labels, limits, annotations) and saved again. |
 
 **Raises:** `TypeError` for wrong types; `FileNotFoundError`, `IsADirectoryError` or `PermissionError` for invalid paths; `RuntimeError` if the file cannot be unpickled or does not contain a figure.
+
+**Tutorial:** [`tex_tutorial.ipynb`](../Tutorials/tex_tutorial.ipynb), Sect. 3.2 — reopening and editing figures.
 
 <br>
 
@@ -258,7 +270,7 @@ savefig_pkl(
             close    : bool = True
     ) -> list[Path]
 ```
-Aligns the axis labels, saves the figure in each requested format with the PANORAMA conventions (`bbox_inches='tight'`, `pad_inches=0.01`) and writes a pickle copy before closing it. A known extension in `filename` (`.pkl` or one of the requested formats) is removed, so `"figs/HD91316_SiIII.pdf"` and `"figs/HD91316_SiIII"` are equivalent; any other suffix is kept as part of the base name (e.g. `"figs/SiIII_4552.62"` → `SiIII_4552.62.pdf`). A single format can be given as a string (e.g. `formats="png"`), and formats are case-insensitive (`".PDF"` → `pdf`).
+Aligns the axis labels, saves the figure in each requested format with the PANORAMA conventions (`bbox_inches='tight'`, `pad_inches=0.01`) and writes a pickle copy before the figure is closed. A known extension in `filename`, i.e. `.pkl` or one of the requested formats, is removed. Therefore, `"figs/HD91316_SiIII.pdf"` and `"figs/HD91316_SiIII"` are equivalent. In contrast, any other suffix is kept as part of the base name (e.g. `"figs/SiIII_4552.62"` → `SiIII_4552.62.pdf`). A single format can be given as a string (e.g. `formats="png"`), and formats are case-insensitive (`".PDF"` → `pdf`).
 
 **Inputs:**
 
@@ -266,8 +278,8 @@ Aligns the axis labels, saves the figure in each requested format with the PANOR
 |---|---|---|---|
 | `fig` | `Figure` | — | `matplotlib.figure.Figure` to save. |
 | `filename` | `str \| Path` | — | Path and base filename (extension optional; its directory must exist). |
-| `formats` | `list[str] \| tuple[str, ...]` | `("pdf",)` | Image formats (`pdf`, `png`, `eps`, `svg`...); `pkl` is always written and must not be listed. |
-| `dpi` | `int \| float` | `500` | Resolution [dots per inch]; must be finite and positive. |
+| `formats` | `list[str] \| tuple[str, ...]` | `("pdf",)` | Image formats (`pdf`, `png`, `eps`, `svg`...); `pkl` is always written and is not allowed in the list. |
+| `dpi` | `int \| float` | `500` | Resolution [dots per inch]; finite and positive. |
 | `close` | `bool` | `True` | Close the figure after saving to free memory. |
 
 **Returns:**
@@ -277,6 +289,8 @@ Aligns the axis labels, saves the figure in each requested format with the PANOR
 | `written_files` | `list[Path]` | Paths of the files written (image formats first, pickle last). |
 
 **Raises:** `TypeError` for wrong types; `FileNotFoundError`, `IsADirectoryError` or `NotADirectoryError` for invalid paths; `ValueError` if `formats` is empty, contains an empty format or `pkl`, or `dpi` is not finite or not positive.
+
+**Tutorial:** [`tex_tutorial.ipynb`](../Tutorials/tex_tutorial.ipynb), Sect. 3.1 — saving figures with a pickle copy.
 
 ---
 <br>
@@ -299,25 +313,26 @@ Aligns the axis labels, saves the figure in each requested format with the PANOR
 | Path | Content |
 |---|---|
 | `src/panorama/tex.py` | Public functions, grouped in three sections: `BIB`, `QUERY`, `MATPLOTLIB`. |
-| `src/panorama/support/tex/tex_support.py` | Shared helpers, in three groups. `FILES`: validation of input files (`_check_input_file`, used by `nobib`, `missingbib`, `dupbib` and `read_pkl`, and reused by `panorama.spec.readspec`) and of output files (`_check_output_file`, used by `queryviz` and `querysimbad`, and reused by `writespec`, `rmvspec` and `normspec` of `spec` and by `fits_catalog` of `obs`), so that file arguments give the same error messages in the whole package. `OBJECTS`: reading and validation of the lists (or files) of object names (`_read_object_names`) and normalization of the names before querying SIMBAD / VizieR (`_normalize_name`), shared by `queryviz` and `querysimbad`. `QUERY`: reading of a field of a SIMBAD result row with the column names of both the TAP-based (astroquery >= 0.4.8) and the legacy APIs (`_get_simbad_field`), and tolerant conversion of catalog values to float, with NaN for missing data (`_to_float`), used by `querysimbad`. |
+| `src/panorama/support/tex/tex_support.py` | Shared helpers, in four groups. `FILES`: validation of path arguments, input files and output files, so that file arguments give the same error messages in the whole package. `_check_path` checks that a path is a str or `os.PathLike` and converts it to `Path`. It is reused by every module. `_check_input_file` is used by `nobib`, `missingbib`, `dupbib` and `read_pkl`. It is also reused by `panorama.spec.readspec`, by `panorama.prismas.needed_models` and by the catalog reader and SPAMMS runner of `prismas`, `_read_catalog` and `_run_spamms`. `_check_output_file` is used by `queryviz`, `querysimbad` and `savefig_pkl` (with the argument name `filename`). It is also reused by `writespec`, `rmvspec` and `normspec` of `spec`, by `fits_catalog` of `obs` and by `find_models` and `needed_models` of `prismas`. `BIB`: reading of the citation keys of a LaTeX `.aux` file (`_read_cited_keys`, shared by `nobib` and `missingbib`) and of the entries and keys of a `.bib` file (`_read_bib_entries`, shared by `nobib`, `missingbib` and `dupbib`). `OBJECTS`: reading and validation of the lists or files of object names (`_read_object_names`) and normalization of the names before the SIMBAD and VizieR queries (`_normalize_name`), both shared by `queryviz` and `querysimbad`. `QUERY`: reading of a field of a SIMBAD result row with the column names of both the TAP-based API (astroquery >= 0.4.8) and the legacy API (`_get_simbad_field`), and tolerant conversion of catalog values to float, with NaN for missing data (`_to_float`). Both helpers are used by `querysimbad`. |
+| `src/panorama/support/units/units_support.py` | Validation of real numbers (`_check_real`, for `dpi`), integers (`_check_integer`, for `col_width`), boolean flags (`_check_bool`, for `show` and `close`), strings (`_check_string`, for `catalog`, the image formats and the object names) and figures (`_check_instance`, for `fig`). |
 
 ---
 <br>
 
-## 6. Demo
+## 6. Tutorial
 
-The Jupyter notebook [`Demos/tex_demo.ipynb`](../Demos/tex_demo.ipynb) runs every function of the module in 9 examples, one section per example:
+The Jupyter notebook [`Tutorials/tex_tutorial.ipynb`](../Tutorials/tex_tutorial.ipynb) explains every function of the module, with one section per group and one subsection per function. Each subsection gives the **background**, the **usage** of the function, a worked **example** and the **interpretation** of the results. The background describes how LaTeX and BibTeX resolve citations, ADS bibcodes and DOIs, the VizieR and SIMBAD databases, parallaxes, color excess and extinction, and figure formats. The three sections cover:
 
-* **Examples 1-3:** uncited, missing and duplicated entries of a mock manuscript, with BibTeX and biblatex citations (with and without the refsection argument), `@string`, `@comment` and `@preamble` blocks, a key cited with the wrong case, a key repeated in another case and two papers stored under two keys each (DOIs with prefix, in other case and in quotes), including the `\nocite{*}` warning of `nobib` and the wildcard ignored by `missingbib`.
-* **Examples 4-6:** VizieR queries of OB stars from a list (Hipparcos) and from a file (Gaia DR3; comments, empty lines and an extra column ignored, and an unknown object kept as a row of `nan`), and SIMBAD queries with and without output file (an unknown object kept with empty values and its warning), with an estimate of the color excess.
-* **Examples 7-9:** saving, reopening and editing a pickled line-profile figure (the original, reopened and edited figures are shown inline), and the special cases of `savefig_pkl` (single format string, known extension removed, other suffixes kept in the base name, `pkl` rejected).
+* **Bibliography:** uncited entries, citations without an entry, and duplicated keys and DOIs of a *mock* manuscript.
+* **Catalog queries:** Hipparcos and Gaia DR3 data of three OB stars, whose names are read from a list and from a text file, and their SIMBAD spectral types and photometry. The color excess, extinction and absolute magnitude of the stars are derived from these data.
+* **Figures:** a figure in the A&A single-column format, which is saved with its pickle copy, reopened and edited.
 
-Input files are written to `Demos/data_and_results/tex/data/` and outputs to `Demos/data_and_results/tex/results/`. Examples 4-6 require internet access (and `astroquery`); without it they print `Skipped: ...` and the rest of the notebook still runs. Figures are shown inline (`%matplotlib inline`) and also saved with `savefig_pkl`.
+Input files are written to `Tutorials/data_and_results/tex/data/` and outputs to `Tutorials/data_and_results/tex/results/`. The catalog queries require internet access and `astroquery`. Without them, the queries print `Skipped: ...`, and the rest of the notebook still runs.
 
 ```bash
-pip install -e ".[demos]"     # PANORAMA + JupyterLab and PyQt6 (demo extras)
-cd Demos
-jupyter lab tex_demo.ipynb    # Or: jupyter notebook tex_demo.ipynb
+pip install -e ".[tutorials]"         # PANORAMA + JupyterLab and PyQt6 (tutorial extras)
+cd Tutorials
+jupyter lab tex_tutorial.ipynb        # Or: jupyter notebook tex_tutorial.ipynb
 ```
 
 ---
@@ -326,6 +341,9 @@ jupyter lab tex_demo.ipynb    # Or: jupyter notebook tex_demo.ipynb
 ## 7. References
 
 * Astropy Collaboration, Price-Whelan, A. M., Lim, P. L. et al. 2022, *ApJ*, 935, 167 — `astropy` (coordinate conversions).
+* Cardelli, J. A., Clayton, G. C. & Mathis, J. S. 1989, *ApJ*, 345, 245 — interstellar extinction law and R<sub>V</sub> (tutorial, Sect. 2.2).
+* ESA 1997, *The Hipparcos and Tycho Catalogues*, ESA SP-1200 — the Hipparcos catalog (tutorial, Sect. 2.1).
+* Gaia Collaboration, Vallenari, A., Brown, A. G. A. et al. 2023, *A&A*, 674, A1 — Gaia Data Release 3 (tutorial, Sect. 2.1).
 * Ginsburg, A., Sipőcz, B. M., Brasseur, C. E. et al. 2019, *AJ*, 157, 98 — `astroquery`.
 * Hunter, J. D. 2007, *CSE*, 9, 90 — `matplotlib`.
 * Ochsenbein, F., Bauer, P. & Marcout, J. 2000, *A&AS*, 143, 23 — the VizieR database.

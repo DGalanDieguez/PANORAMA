@@ -3,13 +3,13 @@ Manuscript, catalog and figure utilities for the final stages of the
 spectroscopic analysis of (massive) stars.
 
 Conventions shared by every function in this module:
-    - File arguments are paths (path + filename), given either as strings
-      or as pathlib.Path objects.
-    - Bibliography checks work on BibTeX and biblatex documents.
-    - Figures are saved following the PANORAMA conventions and stored
-      as pickle files so that they can be edited later.
+    - File arguments are paths that include the filename. They are given either
+      as strings or as pathlib.Path objects.
+    - Bibliography checks support both BibTeX and biblatex documents.
+    - Figures are saved with the PANORAMA conventions. Each figure is also
+      stored as a pickle file, so that it can be edited later.
     - Catalog queries (VizieR, SIMBAD) require internet access.
-    - All functions validate their inputs before computing.
+    - All functions validate their inputs before any computation.
 """
 
 from __future__ import annotations
@@ -30,8 +30,8 @@ def nobib(
     Parameters
     ----------
         aux_file : str | Path
-            Path and filename of the LaTeX .aux file (produced during
-            compilation).
+            Path and filename of the LaTeX .aux file produced during
+            compilation.
 
         bib_file : str | Path
             Path and filename of the bibliography .bib file.
@@ -40,8 +40,8 @@ def nobib(
     Returns
     -------
         unused_keys : list[str]
-            Alphabetically sorted list of the keys defined in the .bib file
-            that are never cited in the .aux file.
+            List of the keys that are defined in the .bib file but never cited
+            in the .aux file, in alphabetical order.
 
     ------
     Raises
@@ -61,31 +61,33 @@ def nobib(
     -----
     Notes
     -----
-        - Supports both BibTeX (\\citation{...}) and biblatex
-          (\\abx@aux@cite{...}) citation formats.
+        - The function supports both the BibTeX (\\citation{...}) and the
+          biblatex (\\abx@aux@cite{...}) citation formats.
 
-        - @string, @comment and @preamble blocks of the .bib file are not
-          bibliography entries and are ignored.
+        - The function ignores the @string, @comment and @preamble blocks of
+          the .bib file, because they are not bibliography entries.
 
-        - If the document uses \\nocite{*}, every entry is formally cited;
-          a warning is issued and the comparison ignores the wildcard.
+        - If the document uses \\nocite{*}, every entry is formally cited. In
+          that case, the function issues a warning and excludes the wildcard
+          from the comparison.
 
-        - Run it after a full compilation (LaTeX + BibTeX/Biber + LaTeX), so
-          that the .aux file contains every citation. Typical use: cleaning an
-          ADS-exported .bib file before submitting a paper.
+        - The function must be run after a full compilation (LaTeX +
+          BibTeX/Biber + LaTeX), so that the .aux file contains every citation.
+          A typical application is the cleaning of a .bib file exported from
+          ADS before a paper is submitted.
 
-        - See 'missingbib' for the opposite check (cited but undefined keys)
-          and 'dupbib' for duplicated entries.
+        - The opposite check, which identifies cited but undefined keys, is
+          performed by 'missingbib'. Duplicated entries are identified by
+          'dupbib'.
     """
 
     # ####################  MODULES & PACKAGES  ####################
     # ##### PYTHON #####
-    import re
     import warnings
 
 
     # ##### PANORAMA #####
-    from .support.tex.tex_support import _check_input_file
+    from .support.tex.tex_support import _check_input_file, _read_bib_entries, _read_cited_keys
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -97,38 +99,23 @@ def nobib(
 
     # ####################  COMPUTATION  ####################
     # ##########  AUX FILE  ##########
-    # ##### READ #####
-    with open(aux_file, "r", encoding="utf-8") as f:
-        aux_content = f.read()  # Whole file as a single string
-
-
     # ##### EXTRACT CITATIONS #####
-    cited_keys = set()  # A set: a key cited several times is counted once
-
-    for match in re.findall(r"\\citation{([^}]+)}", aux_content):  # Standard BibTeX citations
-        cited_keys.update(k.strip() for k in match.split(","))  # \cite{a,b} produces a single \citation{a,b}
-
-    for match in re.findall(r"\\abx@aux@cite(?:{[^}]*})?{([^}]+)}", aux_content):  # Citations of biblatex (with or without the refsection argument)
-        cited_keys.update(k.strip() for k in match.split(","))
+    cited_keys = _read_cited_keys(aux_file)  # BibTeX and biblatex citations, including the \nocite{*} wildcard
 
 
     # ##### CHECKS #####
     if "*" in cited_keys:  # \nocite{*} cites the whole .bib file
         warnings.warn(
                       "The document uses \\nocite{*}: every .bib entry is formally cited. "
-                      "The wildcard is ignored and only explicit citations are compared."
+                      "The wildcard is ignored and only explicit citations are compared.",
+                      stacklevel=2  # Point the warning to the caller
                      )
         cited_keys.discard("*")  # The wildcard is not a key
 
 
     # ##########  BIB FILE  ##########
-    # ##### READ #####
-    with open(bib_file, "r", encoding="utf-8") as f:
-        bib_content = f.read()
-
-
     # ##### EXTRACT KEYS #####
-    bib_keys = set(re.findall(r"@(?!string\b|comment\b|preamble\b)\w+\s*{\s*([^,\s]+)\s*,", bib_content, flags=re.IGNORECASE))  # Entry keys ('@type{key,'), skipping non-entry blocks
+    bib_keys = {key for key, _ in _read_bib_entries(bib_file)}  # Entry keys ('@type{key,'), skipping non-entry blocks
 
 
     # ####################  OUTPUT  ####################
@@ -150,8 +137,8 @@ def missingbib(
     Parameters
     ----------
         aux_file : str | Path
-            Path and filename of the LaTeX .aux file (produced during
-            compilation).
+            Path and filename of the LaTeX .aux file produced during
+            compilation.
 
         bib_file : str | Path
             Path and filename of the bibliography .bib file.
@@ -160,8 +147,8 @@ def missingbib(
     Returns
     -------
         missing_keys : list[str]
-            Alphabetically sorted list of the keys cited in the document but
-            not defined in the .bib file.
+            List of the keys that are cited in the document but not defined in
+            the .bib file, in alphabetical order.
 
     ------
     Raises
@@ -181,24 +168,21 @@ def missingbib(
     -----
     Notes
     -----
-        - Complementary to 'nobib'. Missing keys produce "Citation undefined"
-          warnings and "?" marks in the compiled PDF.
+        - This function performs the check complementary to that of 'nobib'.
+          Missing keys produce "Citation undefined" warnings and "?" marks in
+          the compiled PDF.
 
-        - Supports both BibTeX (\\citation{...}) and biblatex
-          (\\abx@aux@cite{...}) citation formats. The \\nocite{*} wildcard
-          is ignored.
+        - The function supports both the BibTeX (\\citation{...}) and the
+          biblatex (\\abx@aux@cite{...}) citation formats. It ignores the
+          \\nocite{*} wildcard.
 
-        - BibTeX keys are compared case-sensitively, as LaTeX does when
-          resolving citations.
+        - BibTeX keys are compared case-sensitively, as LaTeX does when it
+          resolves citations.
     """
 
     # ####################  MODULES & PACKAGES  ####################
-    # ##### PYTHON #####
-    import re
-
-
     # ##### PANORAMA #####
-    from .support.tex.tex_support import _check_input_file
+    from .support.tex.tex_support import _check_input_file, _read_bib_entries, _read_cited_keys
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -210,31 +194,14 @@ def missingbib(
 
     # ####################  COMPUTATION  ####################
     # ##########  AUX FILE  ##########
-    # ##### READ #####
-    with open(aux_file, "r", encoding="utf-8") as f:
-        aux_content = f.read()
-
-
     # ##### EXTRACT CITATIONS #####
-    cited_keys = set()
-
-    for match in re.findall(r"\\citation{([^}]+)}", aux_content):  # Standard BibTeX citations
-        cited_keys.update(k.strip() for k in match.split(","))
-
-    for match in re.findall(r"\\abx@aux@cite(?:{[^}]*})?{([^}]+)}", aux_content):  # Citations of biblatex
-        cited_keys.update(k.strip() for k in match.split(","))
-
+    cited_keys = _read_cited_keys(aux_file)  # BibTeX and biblatex citations
     cited_keys.discard("*")  # \nocite{*} wildcard is not a key
 
 
     # ##########  BIB FILE  ##########
-    # ##### READ #####
-    with open(bib_file, "r", encoding="utf-8") as f:
-        bib_content = f.read()
-
-
     # ##### EXTRACT KEYS #####
-    bib_keys = set(re.findall(r"@(?!string\b|comment\b|preamble\b)\w+\s*{\s*([^,\s]+)\s*,", bib_content, flags=re.IGNORECASE))  # Entry keys, skipping non-entry blocks
+    bib_keys = {key for key, _ in _read_bib_entries(bib_file)}  # Entry keys, skipping non-entry blocks
 
 
     # ####################  OUTPUT  ####################
@@ -264,16 +231,17 @@ def dupbib(
             A dictionary containing the following key-value pairs:
                 - 'keys' : dict[str, int]
                     A dictionary keyed by citation key (defined more than
-                    once); each value is its number of occurrences. Keys
-                    differing only in case are grouped (BibTeX treats them as
-                    the same key), and the first spelling found is reported.
-                    Empty dictionary if there are no duplicated keys.
+                    once); each value is its number of occurrences. Keys that
+                    differ only in case are grouped, because BibTeX treats them
+                    as the same key. The first spelling found is reported. The
+                    dictionary is empty if there are no duplicated keys.
 
                 - 'dois' : dict[str, list[str]]
                     A dictionary keyed by normalized DOI (shared by more than
-                    one entry); each value is the list of citation keys
-                    pointing to it (same paper cited under different keys).
-                    Empty dictionary if there are no duplicated DOIs.
+                    one entry); each value is the list of citation keys that
+                    point to it. These keys therefore refer to the same paper,
+                    cited under different keys. The dictionary is empty if
+                    there are no duplicated DOIs.
 
     ------
     Raises
@@ -293,16 +261,24 @@ def dupbib(
     -----
     Notes
     -----
-        - Duplicated keys make BibTeX stop with "Repeated entry" errors and
-          biblatex silently keep only the first entry.
+        - Duplicated keys cause BibTeX to stop with "Repeated entry" errors,
+          whereas biblatex silently keeps only the first entry.
 
-        - Duplicated DOIs are common when merging .bib files from different
-          projects (e.g. the same paper exported from ADS as
-          "2014A&A...564A..52L" and stored by hand as "Langer2014"). They do
-          not break the compilation but produce duplicated references.
+        - Duplicated DOIs are common when .bib files from different projects
+          are merged. For example, the same paper can be exported from ADS as
+          "2014A&A...564A..52L" and stored by hand as "Langer2014". Duplicated
+          DOIs do not break the compilation, but they produce duplicated
+          references.
 
-        - DOIs are compared case-insensitively, after removing any
-          "https://doi.org/" prefix.
+        - This function compares keys case-insensitively, whereas 'nobib' and
+          'missingbib' compare them case-sensitively, as LaTeX does when it
+          resolves citations. Therefore, 'Sana2012' and 'sana2012' are a
+          duplicated key for 'dupbib' but two different keys for 'nobib' and
+          'missingbib'.
+
+        - DOIs are compared case-insensitively after the removal of any
+          "http://doi.org/", "https://doi.org/", "http://dx.doi.org/" or
+          "https://dx.doi.org/" prefix.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -312,7 +288,7 @@ def dupbib(
 
 
     # ##### PANORAMA #####
-    from .support.tex.tex_support import _check_input_file
+    from .support.tex.tex_support import _check_input_file, _read_bib_entries
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -329,24 +305,11 @@ def dupbib(
 
     # ####################  COMPUTATION  ####################
     # ##########  BIB FILE  ##########
-    # ##### READ #####
-    with open(bib_file, "r", encoding="utf-8") as f:
-        bib_content = f.read()
-
-
-    # ##### SPLIT ENTRIES #####
-    entries = re.split(r"(?=@\w+\s*{)", bib_content)  # One chunk per '@type{' block
-
-
     # ##### EXTRACT KEYS & DOIS #####
     keys    = []
     doi_map = {}
 
-    for entry in entries:
-        key_match = re.match(r"@(?!string\b|comment\b|preamble\b)\w+\s*{\s*([^,\s]+)\s*,", entry, flags=re.IGNORECASE)
-        if key_match is None:  # Not a bibliography entry (@string, @comment, text between entries...)
-            continue
-        key = key_match.group(1)
+    for key, entry in _read_bib_entries(bib_file):  # Bibliography entries only (@string, @comment... skipped)
         keys.append(key)  # Every occurrence is kept, so that duplicates can be counted
 
         doi_match = re.search(r"\bdoi\s*=\s*[{\"]\s*([^}\"]+?)\s*[}\"]", entry, flags=re.IGNORECASE)  # doi = {...} or doi = "..."
@@ -396,9 +359,9 @@ def queryviz(
     Parameters
     ----------
         input_file : str | Path | list[str]
-            Either a non-empty list of object names or the path and filename
-            of a text file (txt, dat, ascii...) with the object names in the
-            first column.
+            Either a non-empty list of object names or the path and filename of
+            a text file (e.g. txt, dat, ascii) that contains the object names
+            in its first column.
 
         catalog : str
             VizieR catalog identifier (e.g. 'I/239/hip_main' for Hipparcos,
@@ -406,12 +369,12 @@ def queryviz(
             types).
 
         output_file : str | Path, optional
-            Path and filename of the output file. Default is
-            "vizier_output.txt".
+            Path and filename of the output file.
+            Default is "vizier_output.txt".
 
         col_width : int, optional
-            Fixed width of each column of the output file, in characters.
-            Must be positive. Default is 15.
+            Fixed width of each column of the output file, in characters. The
+            width must be positive. Default is 15.
 
     -------
     Returns
@@ -450,36 +413,44 @@ def queryviz(
     Notes
     -----
         1. INPUT
-            - In a file, lines starting with '#' and empty lines are ignored,
-              and only the first whitespace-separated column is read (names
-              with spaces must use underscores, e.g. 'HD_91316').
+            - In an input file, lines starting with '#' and empty lines are
+              ignored. Only the first whitespace-separated column is read.
+              Therefore, names that contain spaces must be written with
+              underscores (e.g. 'HD_91316').
 
-            - Names are normalized before querying: underscores are replaced
-              by spaces and repeated spaces collapsed ('HD_91316' →
-              'HD 91316', 'BD+60_2522' → 'BD+60 2522'), as expected by SIMBAD
-              (used by VizieR to resolve names).
+            - VizieR resolves the object names with Sesame, the name resolver
+              of the Centre de Données astronomiques de Strasbourg (CDS).
+              Sesame queries SIMBAD, NED and VizieR. Before the query, the
+              names are therefore normalized to the format that Sesame expects.
+              Underscores are replaced by spaces, and repeated spaces are
+              collapsed ('HD_91316' → 'HD 91316', 'BD+60_2522' → 'BD+60 2522').
 
-            - The list or file of names is read with '_read_object_names' and
-              the names are normalized with '_normalize_name' (see
-              'support/tex/tex_support.py'), shared with 'querysimbad'.
+            - The list or file of names is read with '_read_object_names', and
+              the names are normalized with '_normalize_name'. Both helpers are
+              defined in 'support/tex/tex_support.py', and 'querysimbad' also
+              uses them.
 
         2. QUERY
-            - All catalog columns are requested (columns=["**"]) and only the
-              first row returned for each object is kept (row_limit=1), i.e.
-              the first match within the default VizieR search radius. In
-              crowded fields check that the match is the intended star.
+            - The function requests all catalog columns (columns=["**"]) and
+              keeps only the first row returned for each object (row_limit=1).
+              This row is the first match within the default search radius of
+              astroquery.vizier, because the function does not set the radius.
+              In crowded fields, the user must therefore check that this match
+              is the intended star.
 
-            - Failed queries issue a warning and are kept as empty rows.
+            - A failed query issues a warning, and the object is kept as an
+              empty row.
 
         3. OUTPUT
             - The order of the input objects is preserved.
 
-            - The header contains 'Object' followed by every catalog column.
+            - The header contains the column 'Object', followed by every
+              catalog column.
 
             - Columns are left-aligned and padded with spaces to 'col_width'
-              characters. Values longer than 'col_width' are not truncated
-              and will merge with the next column: increase 'col_width' for
-              catalogs with long fields (e.g. bibcodes, notes).
+              characters. Values longer than 'col_width' are not truncated, so
+              they merge with the next column. Therefore, 'col_width' should be
+              increased for catalogs with long fields (e.g. bibcodes, notes).
 
             - Objects without data have 'nan' in every catalog column.
 
@@ -494,30 +465,24 @@ def queryviz(
     # ####################  MODULES & PACKAGES  ####################
     # ##### PYTHON #####
     from astroquery.vizier import Vizier
-    import numbers
     from tqdm import tqdm
     import warnings
 
 
     # ##### PANORAMA #####
     from .support.tex.tex_support import _check_output_file, _normalize_name, _read_object_names
+    from .support.units.units_support import _check_integer, _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
     object_names = _read_object_names(input_file)  # Validates the list or the file and reads the names
     #
-    if not isinstance(catalog, str):
-        raise TypeError(f"VizieR catalog identifier 'catalog' must be a string. Got {type(catalog).__name__}.")
-    elif not catalog.strip():
-        raise ValueError(f"VizieR catalog identifier 'catalog' must be a non-empty string (e.g. 'I/239/hip_main'). Got '{catalog}'.")
+    catalog = _check_string(catalog, "catalog", "VizieR catalog identifier", " (e.g. 'I/239/hip_main')")
     #
     output_file = _check_output_file(output_file)
     #
-    if not isinstance(col_width, numbers.Integral) or isinstance(col_width, bool):
-        raise TypeError(f"Column width 'col_width' (in characters) must be an integer. Got {type(col_width).__name__}.")
-    elif col_width <= 0:
-        raise ValueError(f"Column width 'col_width' (in characters) must be positive. Got {col_width}.")
+    col_width = _check_integer(col_width, "col_width", "Column width", "in characters", "positive")
 
 
     # ####################  COMPUTATION  ####################
@@ -548,7 +513,7 @@ def queryviz(
             else:
                 results[orig] = None
         except Exception as e:
-            warnings.warn(f"VizieR query for '{orig}' failed ({e}).")  # Non-fatal: the loop goes on with the next object
+            warnings.warn(f"VizieR query for '{orig}' failed ({e}).", stacklevel=2)  # Non-fatal: the loop goes on with the next object
             results[orig] = None
 
 
@@ -587,13 +552,13 @@ def querysimbad(
     Parameters
     ----------
         input_file : str | Path | list[str]
-            Either a non-empty list of object names or the path and filename
-            of a text file with the object names in the first column (same
-            format as 'queryviz').
+            Either a non-empty list of object names or the path and filename of
+            a text file that contains the object names in its first column. The
+            file follows the same format as in 'queryviz'.
 
         output_file : str | Path | None, optional
-            Path and filename of a tab-separated output file. Default is None
-            (results are only returned).
+            Path and filename of a tab-separated output file. If None, the
+            results are returned but not written. Default is None.
 
     -------
     Returns
@@ -602,37 +567,37 @@ def querysimbad(
             A dictionary keyed by the input object names; each value is a
             dictionary containing the following key-value pairs:
                 - 'main_id' : str
-                    SIMBAD main identifier ('' if not found).
+                    SIMBAD main identifier, or '' if the object is not found.
 
                 - 'ra' : float
-                    Right ascension (ICRS, epoch J2000) in degrees (NaN if
-                    not available).
+                    Right ascension (ICRS, epoch J2000) in degrees, or NaN if
+                    not available.
 
                 - 'dec' : float
-                    Declination (ICRS, epoch J2000) in degrees (NaN if not
-                    available).
+                    Declination (ICRS, epoch J2000) in degrees, or NaN if not
+                    available.
 
                 - 'ra_hms' : str
-                    Right ascension as 'hh:mm:ss.ss' ('' if not available).
+                    Right ascension as 'hh:mm:ss.ss', or '' if not available.
 
                 - 'dec_dms' : str
-                    Declination as '±dd:mm:ss.s' ('' if not available).
+                    Declination as '±dd:mm:ss.s', or '' if not available.
 
                 - 'sp_type' : str
-                    Spectral type ('' if not available).
+                    Spectral type, or '' if not available.
 
                 - 'B' : float
-                    Johnson B magnitude (mag; NaN if not available).
+                    Johnson B magnitude in mag, or NaN if not available.
 
                 - 'V' : float
-                    Johnson V magnitude (mag; NaN if not available).
+                    Johnson V magnitude in mag, or NaN if not available.
 
                 - 'B-V' : float
-                    Observed B - V color (mag; NaN if any magnitude is not
-                    available).
+                    Observed B - V color in mag, or NaN if any of the two
+                    magnitudes is not available.
 
                 - 'plx' : float
-                    Parallax in mas (NaN if not available).
+                    Parallax in mas, or NaN if not available.
 
     ------
     Raises
@@ -665,31 +630,31 @@ def querysimbad(
     Notes
     -----
         1. INPUT
-            - Names are read and normalized as in 'queryviz' (underscores
-              replaced by spaces, repeated spaces collapsed).
+            - Names are read and normalized as in 'queryviz': underscores are
+              replaced by spaces, and repeated spaces are collapsed.
 
         2. QUERY
-            - Supports both the TAP-based astroquery API (>= 0.4.8; fields
-              'sp_type', 'B', 'V', 'plx_value') and the legacy one ('sp',
-              'flux(B)', 'flux(V)', 'plx').
+            - The function supports two astroquery APIs. The TAP-based API
+              (>= 0.4.8) uses the fields 'sp_type', 'B', 'V' and 'plx_value',
+              whereas the legacy API uses 'sp', 'flux(B)', 'flux(V)' and 'plx'.
 
-            - Objects not found or failed queries issue a warning and keep
-              the empty values of the template, so that the input order is
-              preserved.
+            - An object that is not found, or whose query fails, issues a
+              warning. Its entry keeps the empty values of the template, so
+              that the input order is preserved.
 
         3. PHYSICAL INTERPRETATION
-            - The intrinsic color of OB stars is (B - V)_0 ≈ -0.26 to -0.32
-              mag, so 'B-V' gives a first estimate of the color excess
-              E(B - V) = (B - V) - (B - V)_0 and of the extinction
+            - The intrinsic color of O and early-B stars is (B - V)_0 ≈ -0.26
+              to -0.32 mag. Therefore, 'B-V' provides a first estimate of the
+              color excess E(B - V) = (B - V) - (B - V)_0 and of the extinction
               A_V ≈ 3.1 * E(B - V).
 
-            - Spectral types in SIMBAD are compilations of heterogeneous
-              quality; for OB stars prefer homogeneous classifications (e.g.
-              GOSSS, IACOB) when available.
+            - The spectral types in SIMBAD are compiled from sources of
+              heterogeneous quality. For OB stars, homogeneous classifications
+              (e.g. GOSSS, IACOB) are preferable when they are available.
 
         4. OUTPUT
-            - If 'output_file' is given, a tab-separated table with the
-              column 'Object' followed by the keys above is written.
+            - If 'output_file' is given, the function writes a tab-separated
+              table. Its columns are 'Object', followed by the keys above.
 
     ----------
     References
@@ -805,9 +770,9 @@ def querysimbad(
                 entry['B-V'] = entry['B'] - entry['V']  # NaN if any magnitude is missing
                 entry['plx'] = _to_float(_get_simbad_field(row, 'plx', candidates))  # mas
             else:
-                warnings.warn(f"Object '{orig}' not found in SIMBAD.")
+                warnings.warn(f"Object '{orig}' not found in SIMBAD.", stacklevel=2)
         except Exception as e:
-            warnings.warn(f"SIMBAD query for '{orig}' failed ({e}).")  # Non-fatal: the empty template is kept
+            warnings.warn(f"SIMBAD query for '{orig}' failed ({e}).", stacklevel=2)  # Non-fatal: the empty template is kept
 
         results_dict[orig] = entry  # Insertion order = input order
 
@@ -853,8 +818,9 @@ def read_pkl(
     Returns
     -------
         fig : Figure
-            The loaded matplotlib.figure.Figure, which can be modified
-            (labels, limits, annotations...) and saved again.
+            The loaded matplotlib.figure.Figure. Its elements (e.g. labels,
+            limits, annotations) can be modified, and the figure can be saved
+            again.
 
     ------
     Raises
@@ -878,21 +844,21 @@ def read_pkl(
     -----
     Notes
     -----
-        - Only open pickle files from trusted sources: unpickling can execute
-          arbitrary code.
+        - Only pickle files from trusted sources should be opened, because
+          unpickling can execute arbitrary code.
 
-        - Pickled figures are tied to the matplotlib version that created
-          them; loading them with a different version may fail or render
-          differently.
+        - A pickled figure is tied to the matplotlib version that created it.
+          Loading it with a different version may fail or produce a different
+          rendering.
 
-        - Figures made with LaTeX text keep text.usetex=True, so LaTeX and the
-          packages of the preamble used to create them must be available to
-          draw them again.
+        - Figures created with LaTeX text keep text.usetex=True. Therefore,
+          LaTeX and the preamble packages used to create them must be available
+          to draw them again.
 
-        - With a non-interactive backend (e.g. 'Agg'), show=True does not
-          open any window.
+        - With a non-interactive backend (e.g. 'Agg'), show=True opens no
+          window.
 
-        - See 'savefig_pkl' to save a figure together with its pickle file.
+        - A figure is saved together with its pickle file by 'savefig_pkl'.
 
     ----------
     References
@@ -909,14 +875,14 @@ def read_pkl(
 
     # ##### PANORAMA #####
     from .support.tex.tex_support import _check_input_file
+    from .support.units.units_support import _check_bool
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
     filename = _check_input_file(filename, "filename", "Pickle file", "pickle file")
     #
-    if not isinstance(show, bool):
-        raise TypeError(f"Display flag 'show' must be a boolean. Got {type(show).__name__}.")
+    _check_bool(show, "show", "Display flag")
 
 
     # ####################  COMPUTATION  ####################
@@ -956,28 +922,29 @@ def savefig_pkl(
             matplotlib.figure.Figure to save.
 
         filename : str | Path
-            Path and base filename, without extension (a known extension, if
-            given, is removed). E.g. 'figs/HD91316_SiIII' produces
+            Path and base filename, without extension. If a known extension is
+            given, it is removed. For example, 'figs/HD91316_SiIII' produces
             'figs/HD91316_SiIII.pdf' and 'figs/HD91316_SiIII.pkl'.
 
         formats : list[str] | tuple[str, ...], optional
-            Image formats to write (any format supported by Figure.savefig,
-            e.g. 'pdf', 'png', 'eps'). A single format given as a string is
-            also accepted. Default is ('pdf',).
+            Image formats to write. Any format supported by Figure.savefig is
+            valid (e.g. 'pdf', 'png', 'eps'). A single format given as a string
+            is also accepted. Default is ('pdf',).
 
         dpi : int | float, optional
-            Resolution in dots per inch for raster elements and formats.
-            Must be finite and positive. Default is 500.
+            Resolution of the raster elements and formats, in dots per inch.
+            The resolution must be finite and positive. Default is 500.
 
         close : bool, optional
-            If True, close the figure after saving to free memory. Default
-            is True.
+            If True, close the figure after saving it to free memory.
+            Default is True.
 
     -------
     Returns
     -------
         written_files : list[Path]
-            Paths of the files written (image formats first, pickle last).
+            Paths of the written files. The image files come first, and the
+            pickle file comes last.
 
     ------
     Raises
@@ -1001,15 +968,16 @@ def savefig_pkl(
     -----
     Notes
     -----
-        - Saving convention:
+        - The function applies the following saving convention:
                 fig.align_xlabels()
                 fig.align_ylabels()
                 fig.savefig(filename, format='pdf', dpi=dpi, bbox_inches='tight', pad_inches=0.01)
                 plt.close(fig)
 
-        - The pickle copy (written before closing) can be reopened with
-          'read_pkl' to change labels, limits or annotations after referee
-          comments without rerunning the analysis (e.g. MCMC fits).
+        - The pickle copy is written before the figure is closed. It can be
+          reopened with 'read_pkl' to change labels, limits or annotations
+          after referee comments, without rerunning the analysis (e.g. MCMC
+          fits).
 
     ----------
     References
@@ -1018,29 +986,22 @@ def savefig_pkl(
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     from matplotlib.figure import Figure
     import matplotlib.pyplot as plt
-    import numbers
-    import numpy as np
-    import os
-    from pathlib import Path
     import pickle
+
+
+    # ##### PANORAMA #####
+    from .support.tex.tex_support import _check_output_file
+    from .support.units.units_support import _check_bool, _check_instance, _check_real, _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(fig, Figure):
-        raise TypeError(f"Figure 'fig' must be a matplotlib Figure. Got {type(fig).__name__}.")
+    fig = _check_instance(fig, "fig", "Figure", Figure, "a matplotlib Figure")
     #
-    if not isinstance(filename, (str, os.PathLike)):
-        raise TypeError(f"Base filename 'filename' must be a path (str or pathlib.Path). Got {type(filename).__name__}.")
-    filename = Path(filename)
-    if filename.is_dir():
-        raise IsADirectoryError(f"Base filename 'filename' is an existing directory, not a base filename: '{filename}'.")
-    elif not filename.parent.exists():
-        raise FileNotFoundError(f"Output directory does not exist: '{filename.parent}'.")
-    elif not filename.parent.is_dir():
-        raise NotADirectoryError(f"Output directory is not a directory: '{filename.parent}'.")
+    filename = _check_output_file(filename, name="filename", label="Base filename")
     #
     if isinstance(formats, str):  # Allow a single format given as a string
         formats = (formats,)
@@ -1048,23 +1009,16 @@ def savefig_pkl(
         raise TypeError(f"Image formats 'formats' must be a list or tuple of strings. Got {type(formats).__name__}.")
     elif len(formats) == 0:
         raise ValueError("Image formats 'formats' must contain at least one format. Got an empty sequence.")
-    for fmt in formats:
-        if not isinstance(fmt, str):
-            raise TypeError(f"Image formats 'formats' must contain only strings. Got {type(fmt).__name__}.")
-        elif not fmt.strip().lstrip("."):
+    for i, fmt in enumerate(formats):
+        _check_string(fmt, f"formats[{i}]", "Image format", allow_empty=True)  # Empty formats are rejected below, with their own message
+        if not fmt.strip().lstrip("."):
             raise ValueError(f"Image formats 'formats' must not contain empty formats. Got '{fmt}'.")
         elif fmt.strip().lower().lstrip(".") == "pkl":
             raise ValueError(f"Image formats 'formats' must not include 'pkl' (the pickle copy is always written). Got {formats}.")
     #
-    if not isinstance(dpi, numbers.Real) or isinstance(dpi, bool):
-        raise TypeError(f"Figure resolution 'dpi' must be a real number (dots per inch). Got {type(dpi).__name__}.")
-    elif not np.isfinite(dpi):
-        raise ValueError(f"Figure resolution 'dpi' must be finite. Got {dpi}.")
-    elif dpi <= 0:
-        raise ValueError(f"Figure resolution 'dpi' must be positive. Got {dpi}.")
+    dpi = _check_real(dpi, "dpi", "Figure resolution", "dots per inch", "positive")
     #
-    if not isinstance(close, bool):
-        raise TypeError(f"Close flag 'close' must be a boolean. Got {type(close).__name__}.")
+    _check_bool(close, "close", "Close flag")
 
 
     # ##########  BASE FILENAME  ##########

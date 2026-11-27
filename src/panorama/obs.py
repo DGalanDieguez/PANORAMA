@@ -4,26 +4,29 @@ monitoring of (massive) stars.
 
 Conventions shared by every function in this module:
     - Coordinates ('coords', 'targets') are accepted as strings, (RA, Dec)
-      sequences, dictionaries or astropy SkyCoord objects (ICRS unless
-      another frame is given); plain numbers are read in degrees.
+      sequences, dictionaries or astropy SkyCoord objects. The frame is ICRS
+      unless another frame is given, and plain numbers are read in degrees.
     - Observatories ('observatory') are given by a pre-defined code ('OT',
       'ORM', 'CAHA', 'OHP', 'LASILLA', 'PARANAL', 'SAAO', 'MAUNAKEA') or by a
       dictionary with longitude, latitude, elevation and timezone.
     - Times are in UTC unless stated otherwise, and observing nights are
       identified by the date on which they start ('YYYY-MM-DD').
-    - Periods are in days, and reference epochs ('hjd0', 'jd0') are
-      (Heliocentric) Julian Dates in UTC.
+    - Periods are in days. Reference epochs are given as Barycentric Julian
+      Dates in TDB ('bjd0') or as Heliocentric or geocentric Julian Dates in
+      UTC ('hjd0', 'jd0'). They are always converted to BJD_TDB, the time
+      stamp in which phases and events are computed.
     - Angles (altitudes, azimuths, separations) are in degrees, velocities
       in km/s and exposure times in seconds.
     - Altitudes are geometric (no atmospheric refraction) and airmasses are
       computed as sec(z).
-    - Plotting functions return the matplotlib figure; they do not save it
-      (use 'panorama.tex.savefig_pkl' to save it).
+    - Plotting functions return the matplotlib figure without saving it.
+      The figure can then be saved with 'panorama.tex.savefig_pkl'.
     - File arguments are paths (path + filename), given either as strings
       or as pathlib.Path objects.
-    - All functions validate their inputs before computing; the arguments
+    - All functions validate their inputs before computing. The arguments
       shared by several functions are validated by the same helpers (see
-      'support/obs/obs_support.py'), so they give the same error messages.
+      'support/obs/obs_support.py'), so that they give the same error
+      messages.
 """
 
 from __future__ import annotations
@@ -77,48 +80,51 @@ def sky_dist(
     Notes
     -----
         1. ACCEPTED COORDINATE FORMATS
-            - Coordinates are converted into an astropy SkyCoord object (ICRS
-              unless another frame is given).
+            - Coordinates are converted into an astropy SkyCoord object. Its
+              frame is ICRS unless another frame is given.
 
-            - Single string with RA and Dec, separated by whitespace:
+            - A single string gives RA and Dec separated by whitespace:
                 >>> "05:35:17.3 -05:23:28"
                 >>> "05h35m17.3s -05d23m28s"
                 >>> "05 35 17.3 -05 23 28"   (space-separated sexagesimal, as copied from SIMBAD)
                 >>> "83.82208 -5.39111"
 
-            - Tuple or list (RA, Dec) of strings, numbers or astropy
-              quantities; strings accept the same notations as above:
+            - A tuple or list (RA, Dec) contains strings, numbers or astropy
+              quantities. The strings accept the same notations as above:
                 >>> ("05:35:17.3", "-05:23:28")
                 >>> ("05h35m17.3s", "-05d23m28s")
                 >>> ("05 35 17.3", "-05 23 28")
                 >>> ("83.82208", "-5.39111")
-                >>> [83.82208, -5.39111]
                 >>> (5.5881389 * u.hourangle, -5.39111 * u.deg)
+                >>> ["05h35m17.3s", "-05d23m28s"]
+                >>> ["05 35 17.3", "-05 23 28"]
+                >>> [83.82208, -5.39111]
+                >>> [5.5881389 * u.hourangle, -5.39111 * u.deg]
 
-            - Dictionary with 'ra' (or 'right_ascension') and 'dec' (or
-              'declination') keys, and optional 'unit' and 'frame' keys;
-              values accept the same notations as tuples:
+            - A dictionary contains the keys 'ra' (or 'right_ascension') and
+              'dec' (or 'declination'), and optionally 'unit' and 'frame'.
+              Its values accept the same notations as tuples:
                 >>> {'ra': "05:35:17.3", 'dec': "-05:23:28"}
                 >>> {'ra': 83.82208, 'dec': -5.39111, 'unit': "deg", 'frame': "icrs"}
 
-            - SkyCoord object:
+            - A SkyCoord object is also accepted:
                 >>> SkyCoord(83.82208 * u.deg, -5.39111 * u.deg, frame="icrs")
 
-            - RA values containing ':' or 'h' are read in hours; plain
+            - RA values containing ':' or 'h' are read in hours. Plain
               numbers, decimal strings and 'd'-style strings are read in
-              degrees, unless explicit units are given. Dec is always read
-              in degrees.
+              degrees unless explicit units are given. Dec is always read in
+              degrees.
 
         2. COMPUTATION
-            - The separation is computed on the sphere with the Vincenty
-              formula (astropy), which is accurate at all separations.
+            - astropy computes the separation on the sphere with the Vincenty
+              formula, which is accurate at all separations.
 
             - If the two positions are given in different frames, 'coords2'
               is transformed into the frame of 'coords1'.
 
-            - Typical use: checking for visual companions or contaminating
-              sources within the fiber or slit aperture, or matching targets
-              between catalogs.
+            - The function is typically used to check for visual companions or
+              contaminating sources within the fiber or slit aperture, or to
+              match targets between catalogs.
 
     ----------
     References
@@ -217,45 +223,49 @@ def coord_info(
     Notes
     -----
         1. ACCEPTED COORDINATE FORMATS
-            - Coordinates are converted into an astropy SkyCoord object (ICRS
-              unless another frame is given).
+            - Coordinates are converted into an astropy SkyCoord object. Its
+              frame is ICRS unless another frame is given.
 
-            - Single string with RA and Dec, separated by whitespace:
+            - A single string gives RA and Dec separated by whitespace:
                 >>> "05:35:17.3 -05:23:28"
                 >>> "05h35m17.3s -05d23m28s"
                 >>> "05 35 17.3 -05 23 28"   (space-separated sexagesimal, as copied from SIMBAD)
                 >>> "83.82208 -5.39111"
 
-            - Tuple or list (RA, Dec) of strings, numbers or astropy
-              quantities; strings accept the same notations as above:
+            - A tuple or list (RA, Dec) contains strings, numbers or astropy
+              quantities. The strings accept the same notations as above:
                 >>> ("05:35:17.3", "-05:23:28")
                 >>> ("05h35m17.3s", "-05d23m28s")
                 >>> ("05 35 17.3", "-05 23 28")
                 >>> ("83.82208", "-5.39111")
-                >>> [83.82208, -5.39111]
                 >>> (5.5881389 * u.hourangle, -5.39111 * u.deg)
+                >>> ["05h35m17.3s", "-05d23m28s"]
+                >>> ["05 35 17.3", "-05 23 28"]
+                >>> [83.82208, -5.39111]
+                >>> [5.5881389 * u.hourangle, -5.39111 * u.deg]
 
-            - Dictionary with 'ra' (or 'right_ascension') and 'dec' (or
-              'declination') keys, and optional 'unit' and 'frame' keys;
-              values accept the same notations as tuples:
+            - A dictionary contains the keys 'ra' (or 'right_ascension') and
+              'dec' (or 'declination'), and optionally 'unit' and 'frame'.
+              Its values accept the same notations as tuples:
                 >>> {'ra': "05:35:17.3", 'dec': "-05:23:28"}
                 >>> {'ra': 83.82208, 'dec': -5.39111, 'unit': "deg", 'frame': "icrs"}
 
-            - SkyCoord object:
+            - A SkyCoord object is also accepted:
                 >>> SkyCoord(83.82208 * u.deg, -5.39111 * u.deg, frame="icrs")
 
-            - RA values containing ':' or 'h' are read in hours; plain
+            - RA values containing ':' or 'h' are read in hours. Plain
               numbers, decimal strings and 'd'-style strings are read in
-              degrees, unless explicit units are given. Dec is always read
-              in degrees.
+              degrees unless explicit units are given. Dec is always read in
+              degrees.
 
         2. GALACTIC COORDINATES
             - Coordinates given in another frame are first transformed into
               ICRS, so every output refers to the same position.
 
-            - OB stars are strongly concentrated toward the Galactic plane
-              (scale height of a few tens of pc). A large |b| for an OB star
-              of known distance can point to a runaway origin (Blaauw 1961).
+            - OB stars are strongly concentrated toward the Galactic plane,
+              with a scale height of a few tens of pc. Therefore, a large
+              absolute Galactic latitude |b| for an OB star of known distance
+              can indicate a runaway origin (Blaauw 1961).
 
     ----------
     References
@@ -328,7 +338,7 @@ def bary_corr(
               rv          : int | float | list[int | float] | None = None
     ) -> dict[str, SkyCoord | Observer | np.ndarray | list[str] | float]:
     """
-    Compute the barycentric radial-velocity correction and the barycentric/heliocentric Julian dates of one or several observations.
+    Compute the barycentric radial-velocity correction and the barycentric and heliocentric Julian Dates of one or several observations.
 
     ----------
     Parameters
@@ -341,21 +351,21 @@ def bary_corr(
 
         obstime : str | datetime | Time | list[str | datetime | Time]
             Observation time(s) in UTC, in any format accepted by
-            astropy.time.Time (e.g. '2026-11-01T01:30:00'). It is
+            astropy.time.Time (e.g. '2026-11-01T01:30:00'). Each time is
             taken as the start of the exposure (see 'exptime').
 
         exptime : int | float | list[int | float] | None, optional
             Exposure time(s) in seconds. If given, the correction is computed
             at mid-exposure, obstime + exptime / 2. A single value is applied
-            to every observation; a list must have the same length as
-            'obstime'. Must be non-negative. Default is None ('obstime' is
-            used as given).
+            to every observation, whereas a list must have the same length as
+            'obstime'. Every value must be non-negative. Default is None
+            ('obstime' is used as given).
 
         rv : int | float | list[int | float] | None, optional
             Measured (topocentric) radial velocity(ies) in km/s to be
             corrected to the barycentric frame. A single value is applied to
-            every observation; a list must have the same length as 'obstime'.
-            Default is None (no velocity is corrected).
+            every observation, whereas a list must have the same length as
+            'obstime'. Default is None (no velocity is corrected).
 
     -------
     Returns
@@ -391,8 +401,8 @@ def bary_corr(
                     Heliocentric radial-velocity correction in km/s.
 
                 - 'rv_bary' : np.ndarray[float] | float
-                    Barycentric radial velocities in km/s ('rv' corrected),
-                    or NaN if 'rv' was not given.
+                    Barycentric radial velocities in km/s, i.e. 'rv' after
+                    the correction, or NaN if 'rv' is not given.
 
     ------
     Raises
@@ -409,40 +419,43 @@ def bary_corr(
     Notes
     -----
         1. ACCEPTED COORDINATE FORMATS
-            - Coordinates are converted into an astropy SkyCoord object (ICRS
-              unless another frame is given).
+            - Coordinates are converted into an astropy SkyCoord object. Its
+              frame is ICRS unless another frame is given.
 
-            - Single string with RA and Dec, separated by whitespace:
+            - A single string gives RA and Dec separated by whitespace:
                 >>> "05:35:17.3 -05:23:28"
                 >>> "05h35m17.3s -05d23m28s"
                 >>> "05 35 17.3 -05 23 28"   (space-separated sexagesimal, as copied from SIMBAD)
                 >>> "83.82208 -5.39111"
 
-            - Tuple or list (RA, Dec) of strings, numbers or astropy
-              quantities; strings accept the same notations as above:
+            - A tuple or list (RA, Dec) contains strings, numbers or astropy
+              quantities. The strings accept the same notations as above:
                 >>> ("05:35:17.3", "-05:23:28")
                 >>> ("05h35m17.3s", "-05d23m28s")
                 >>> ("05 35 17.3", "-05 23 28")
                 >>> ("83.82208", "-5.39111")
-                >>> [83.82208, -5.39111]
                 >>> (5.5881389 * u.hourangle, -5.39111 * u.deg)
+                >>> ["05h35m17.3s", "-05d23m28s"]
+                >>> ["05 35 17.3", "-05 23 28"]
+                >>> [83.82208, -5.39111]
+                >>> [5.5881389 * u.hourangle, -5.39111 * u.deg]
 
-            - Dictionary with 'ra' (or 'right_ascension') and 'dec' (or
-              'declination') keys, and optional 'unit' and 'frame' keys;
-              values accept the same notations as tuples:
+            - A dictionary contains the keys 'ra' (or 'right_ascension') and
+              'dec' (or 'declination'), and optionally 'unit' and 'frame'.
+              Its values accept the same notations as tuples:
                 >>> {'ra': "05:35:17.3", 'dec': "-05:23:28"}
                 >>> {'ra': 83.82208, 'dec': -5.39111, 'unit': "deg", 'frame': "icrs"}
 
-            - SkyCoord object:
+            - A SkyCoord object is also accepted:
                 >>> SkyCoord(83.82208 * u.deg, -5.39111 * u.deg, frame="icrs")
 
-            - RA values containing ':' or 'h' are read in hours; plain
+            - RA values containing ':' or 'h' are read in hours. Plain
               numbers, decimal strings and 'd'-style strings are read in
-              degrees, unless explicit units are given. Dec is always read
-              in degrees.
+              degrees unless explicit units are given. Dec is always read in
+              degrees.
 
         2. ACCEPTED OBSERVATORY FORMATS
-            - Pre-defined codes (case-insensitive):
+            - Pre-defined codes are case-insensitive:
                 >>> "OT"       : Observatorio del Teide (Tenerife, Spain)
                 >>> "ORM"      : Observatorio del Roque de los Muchachos (La Palma, Spain)
                 >>> "CAHA"     : Calar Alto Observatory (Almería, Spain)
@@ -452,7 +465,8 @@ def bary_corr(
                 >>> "SAAO"     : South African Astronomical Observatory (Sutherland)
                 >>> "MAUNAKEA" : Maunakea Observatories (Hawai'i, USA)
 
-            - Custom dictionary ('name' is optional):
+            - A custom dictionary gives the observatory parameters, of which
+              only 'name' is optional:
                 >>> {
                      'name': "My Observatory",
                      'longitude': -16.50972222,     # deg, East positive
@@ -462,11 +476,12 @@ def bary_corr(
                     }
 
         3. VELOCITY CORRECTION
-            - 'v_bary' is the projection of the velocity of the observatory
-              with respect to the Solar System barycenter onto the line of
-              sight (astropy SkyCoord.radial_velocity_correction). Its
-              amplitude is up to ~30 km/s (Earth's orbital motion) plus
-              ~0.5 km/s (Earth's rotation).
+            - 'v_bary' is the projection onto the line of sight of the
+              velocity of the observatory with respect to the Solar System
+              barycenter, computed with astropy
+              SkyCoord.radial_velocity_correction. Its amplitude reaches
+              ~30 km/s from the orbital motion of the Earth plus ~0.5 km/s
+              from its rotation.
 
             - The measured radial velocity is corrected as:
                     rv_bary = rv + v_bary + rv * v_bary / c
@@ -477,24 +492,27 @@ def bary_corr(
               by scaling its wavelengths:
                     λ_bary = λ_obs * (1 + v_bary / c)
 
-            - The precision of the astropy correction (a few m/s or better)
-              is far below what is needed for massive stars, whose lines are
-              broadened by tens to hundreds of km/s.
+            - The astropy correction is precise to a few m/s or better. This
+              precision far exceeds the requirements for massive stars, whose
+              lines are broadened by tens to hundreds of km/s.
 
             - Many reduction pipelines already apply this correction or store
-              it in the FITS header. Check this before applying it, to avoid
-              correcting the spectra twice.
+              it in the FITS header. The header must therefore be checked
+              before the correction is applied, to avoid correcting the
+              spectra twice.
 
         4. TIME STAMPS
             - BJD_TDB is the recommended time stamp for time-series analysis
               (Eastman et al. 2010). HJD (UTC) differs from it by up to
-              ~4 s (barycenter vs. heliocenter) plus the TDB - UTC offset
-              (~69 s), which is irrelevant for orbital phases of days but
-              matters for timing analyses.
+              ~4 s because of the offset between the barycenter and the
+              heliocenter, and in addition by the TDB - UTC offset (~69 s).
+              This difference is irrelevant for the orbital phases of systems
+              with periods of days, but it matters for timing analyses.
 
-            - The barycentric correction changes by up to ~0.1 km/s per
-              hour (Earth's rotation), so for long exposures using the
-              mid-exposure time matters at the level of tens of m/s.
+            - Because of the rotation of the Earth, the barycentric
+              correction changes by up to ~0.1 km/s per hour. For long
+              exposures, the use of the mid-exposure time therefore matters
+              at the level of tens of m/s.
 
     ----------
     References
@@ -513,7 +531,7 @@ def bary_corr(
 
 
     # ##### PANORAMA #####
-    from .support.obs.obs_support import _check_per_observation, _check_times, _coord, _get_observer
+    from .support.obs.obs_support import _bjd_tdb, _check_per_observation, _check_times, _coord, _get_observer
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -557,13 +575,12 @@ def bary_corr(
 
 
     # ##########  JULIAN DATES  ##########
-    ltt_bary  = t_mid.light_travel_time(coords_obs, "barycentric", location=location)  # Light-travel time to the barycenter
     ltt_helio = t_mid.light_travel_time(coords_obs, "heliocentric", location=location)  # Light-travel time to the heliocenter
 
     jd      = t_mid.utc.jd  # JD (UTC)
     mjd     = t_mid.utc.mjd  # MJD = JD - 2400000.5
     hjd     = jd + ltt_helio.to_value(u.day)  # HJD in UTC (classical convention)
-    bjd_tdb = (t_mid.tdb + ltt_bary).jd  # BJD in TDB (Eastman et al. 2010)
+    bjd_tdb = _bjd_tdb(t_mid, coords_obs, location)  # BJD in TDB (Eastman et al. 2010)
 
 
     # ##########  CORRECTED RADIAL VELOCITIES  ##########
@@ -636,19 +653,19 @@ def estimate_exposure(
     -----
     Notes
     -----
-        - Assumes the photon-noise (source-dominated) regime, where
-          SNR ∝ sqrt(t):
+        - The estimate assumes the photon-noise (source-dominated) regime,
+          in which SNR ∝ sqrt(t):
                 t_final = t_init * (snr_target / snr_init)^2
 
-        - For faint targets, bright sky or short exposures (read-out and
-          sky-noise dominated regimes) SNR grows more slowly than sqrt(t),
-          and the exposure time is underestimated.
+        - For faint targets, bright sky or short exposures, which correspond
+          to the read-out and sky-noise dominated regimes, the SNR grows more
+          slowly than sqrt(t). The exposure time is therefore underestimated.
 
-        - The reference exposure should be taken under similar conditions
-          (airmass, seeing, Moon, instrument setup); otherwise scale it
-          accordingly.
+        - The reference exposure should be taken under similar conditions of
+          airmass, seeing, Moon and instrument setup. Otherwise, it must be
+          scaled accordingly.
 
-        - Inverse: 'estimate_SNR'.
+        - The inverse function is 'estimate_SNR'.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -717,14 +734,14 @@ def estimate_SNR(
     -----
     Notes
     -----
-        - Assumes the photon-noise (source-dominated) regime, where
-          SNR ∝ sqrt(t):
+        - The estimate assumes the photon-noise (source-dominated) regime,
+          in which SNR ∝ sqrt(t):
                 snr_final = snr_init * sqrt(t_final / t_init)
 
-        - In read-out or sky-noise dominated regimes the SNR is
+        - In the read-out or sky-noise dominated regimes, the SNR is
           overestimated.
 
-        - Inverse: 'estimate_exposure'.
+        - The inverse function is 'estimate_exposure'.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -786,13 +803,13 @@ def combine_SNR(
     -----
     Notes
     -----
-        - For inverse-variance (1 / σ²) weighted co-addition of spectra with
-          the same continuum level and independent noise:
+        - The inverse-variance (1 / σ²) weighted co-addition of spectra with
+          the same continuum level and independent noise gives:
                 SNR_comb = sqrt(Σ SNR_i^2)
           so N spectra with equal SNR give SNR * sqrt(N).
 
-        - A plain (unweighted) average of spectra with different SNR gives a
-          lower value; the formula is an upper limit in that case.
+        - An unweighted average of spectra with different SNR gives a lower
+          value. In that case, the formula gives an upper limit.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -845,24 +862,25 @@ def fits_catalog(
             Root directory scanned recursively for FITS files.
 
         instrument : str
-            Instrument the data come from (case-insensitive). Available
-            options:
+            Instrument that recorded the data (case-insensitive). The
+            available options are:
                 >>> "HERMES" : HERMES @ Mercator (ORM, La Palma)
 
         output_file : str | Path, optional
-            Path and filename of the output CSV file. Default is
-            "fits_catalog.csv".
+            Path and filename of the output CSV file.
+            Default is "fits_catalog.csv".
 
     -------
     Returns
     -------
         df : pd.DataFrame
-            Catalog with one row per FITS file, also written to
-            'output_file'. Columns include the original header metadata and
-            the following barycentric correction outputs:
+            Catalog with one row per FITS file, which is also written to
+            'output_file'. The columns include the original header metadata
+            and the following outputs of the barycentric correction:
             'obstime', 'jd', 'mjd', 'hjd', 'bjd_tdb', 'v_bary_kms' and
-            'v_helio_kms'. Missing header values are 'N/A' (the object name is
-            'Not specified'), and missing barycentric values are NaN.
+            'v_helio_kms'. Missing header values are set to 'N/A', except
+            the object name, which is set to 'Not specified'. Missing
+            barycentric values are set to NaN.
 
     ------
     Raises
@@ -895,26 +913,31 @@ def fits_catalog(
               instrument are read (HERMES:
               '*_HRF_OBJ_ext_CosmicsRemoved_log_merged_cf.fit*').
 
-            - Files that cannot be read issue a warning and are skipped.
+            - A warning is issued for each file that cannot be read, and the
+              file is skipped.
 
-            - An existing 'output_file' is overwritten (with a warning).
+            - An existing 'output_file' is overwritten, and a warning is
+              issued.
 
         2. OBSERVING NIGHT
-            - 'night_obs' is the date on which the night started: exposures
-              taken before the instrument split hour (e.g., 09 UTC for HERMES)
-              are assigned to the previous calendar date. 'time_obs' is the
-              UTC time of DATE-OBS.
+            - 'night_obs' is the date on which the night started. Therefore,
+              exposures taken before the instrument split hour (e.g., 10 UTC
+              for HERMES) are assigned to the previous calendar date.
+
+            - 'time_obs' is the UTC time of DATE-OBS.
 
             - Rows are sorted by observing night and file name.
 
         3. AIRMASS
-            - Taken from the AIRMASS keyword if present; otherwise computed
-              from the telescope altitude (TELALT) as sec(z) = 1 / sin(alt).
+            - The airmass is taken from the AIRMASS keyword if present;
+              otherwise, it is computed from the telescope altitude as
+              sec(z) = 1 / sin(alt).
 
         4. BARYCENTRIC CORRECTION
-            - Computed for every FITS file using 'bary_corr', at mid-exposure
-              (DATE-OBS + EXPTIME / 2), from the RA and DEC in the header
-              (in degrees) and the instrument observatory.
+            - The correction is computed for every FITS file with
+              'bary_corr' at mid-exposure (DATE-OBS + EXPTIME / 2), from the
+              header RA and DEC (in degrees) and the observatory of the
+              instrument.
 
             - The catalog includes the UTC observation time at mid-exposure,
               JD and MJD in UTC, HJD in UTC, BJD in TDB, and the barycentric
@@ -922,11 +945,12 @@ def fits_catalog(
 
             - If the coordinates or DATE-OBS are missing or invalid, the
               barycentric outputs are set to NaN and a warning is issued.
-              If EXPTIME is missing, zero seconds is assumed.
+              If EXPTIME is missing, an exposure time of zero seconds is
+              assumed.
 
-            - Check whether the reduction pipeline has already applied the
-              barycentric correction before correcting spectra, to avoid
-              applying it twice.
+            - Before the spectra are corrected, the user must check whether
+              the reduction pipeline has already applied the barycentric
+              correction, to avoid applying it twice.
 
     ----------
     References
@@ -941,33 +965,22 @@ def fits_catalog(
     # ##### PYTHON #####
     from astropy.io import fits
     import numpy as np
-    import os
     import pandas as pd
-    from pathlib import Path
     import warnings
 
 
     # ##### PANORAMA #####
     from .support.obs.obs_support import _compute_obs_night, _get_header_value, _INSTRUMENTS
+    from .support.prismas.prismas_support import _check_directory
     from .support.tex.tex_support import _check_output_file
+    from .support.units.units_support import _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(folder, (str, os.PathLike)):
-        raise TypeError(f"Data directory 'folder' must be a path (str or pathlib.Path) to a directory. Got {type(folder).__name__}.")
-    folder = Path(folder)  # Converted to Path right after the type check
-    if not folder.exists():
-        raise FileNotFoundError(f"Data directory not found: '{folder}'.")
-    elif not folder.is_dir():
-        raise NotADirectoryError(f"Expected a data directory but found a file: '{folder}'.")
-    elif not os.access(folder, os.R_OK):
-        raise PermissionError(f"Permission denied to read data directory: '{folder}'.")
+    folder = _check_directory(folder, "folder", "Data directory", "data directory")  # Path, existence, type and read permission
     #
-    if not isinstance(instrument, str):
-        raise TypeError(f"Instrument name 'instrument' must be a string. Got {type(instrument).__name__}.")
-    elif not instrument.strip():
-        raise ValueError(f"Instrument name 'instrument' must not be empty. Available options: {list(_INSTRUMENTS.keys())}. Got '{instrument}'.")
+    instrument = _check_string(instrument, "instrument", "Instrument name")
     instrument = instrument.strip().upper()  # Case-insensitive (e.g. 'hermes' -> 'HERMES')
     if instrument not in _INSTRUMENTS:
         raise ValueError(f"Instrument name 'instrument' is not supported. Available options: {list(_INSTRUMENTS.keys())}. Got '{instrument}'.")
@@ -1154,7 +1167,9 @@ def night_info(
                     as 'YYYY-MM-DD HH:MM:SS' UTC, or None if it does not occur.
 
                 - 'midnight' : str | None
-                    Local solar midnight, as 'YYYY-MM-DD HH:MM:SS' UTC.
+                    Local apparent solar midnight, i.e. the lower culmination
+                    of the Sun on the local meridian, as 'YYYY-MM-DD HH:MM:SS'
+                    UTC.
 
                 - 'astro_morning' : str | None
                     Start of the morning astronomical twilight (Sun at -18
@@ -1184,7 +1199,7 @@ def night_info(
                     deg during the whole day).
 
                 - 'lst_midnight' : str
-                    Local sidereal time at midnight ('hh:mm:ss'); objects
+                    Local sidereal time at midnight ('hh:mm:ss'). Objects
                     with RA ≈ LST transit at midnight.
 
                 - 'moon_illumination' : float
@@ -1217,7 +1232,7 @@ def night_info(
     Notes
     -----
         1. ACCEPTED OBSERVATORY FORMATS
-            - Pre-defined codes (case-insensitive):
+            - Pre-defined codes are case-insensitive:
                 >>> "OT"       : Observatorio del Teide (Tenerife, Spain)
                 >>> "ORM"      : Observatorio del Roque de los Muchachos (La Palma, Spain)
                 >>> "CAHA"     : Calar Alto Observatory (Almería, Spain)
@@ -1227,7 +1242,8 @@ def night_info(
                 >>> "SAAO"     : South African Astronomical Observatory (Sutherland)
                 >>> "MAUNAKEA" : Maunakea Observatories (Hawai'i, USA)
 
-            - Custom dictionary ('name' is optional):
+            - A custom dictionary gives the observatory parameters, of which
+              only 'name' is optional:
                 >>> {
                      'name': "My Observatory",
                      'longitude': -16.50972222,     # deg, East positive
@@ -1237,51 +1253,52 @@ def night_info(
                     }
 
         2. DEFINITIONS
-            - Sunset and sunrise take place with the Sun's center at
-              -(0.833 + 0.0293 sqrt(h)) deg, with h the elevation of the
-              observatory in meters (e.g. -2.27 deg at the ORM): -0.833 deg
-              is the sea-level sunset (solar semidiameter plus standard
-              refraction), and 0.0293 sqrt(h) deg (1.76' sqrt(h)) is the dip
-              of the visible horizon seen from that elevation. Sunset is
-              therefore later, and sunrise earlier, than at sea level (about
-              7 min at 2400 m). The same definition is used by BinarAlt.
+            - Sunset and sunrise occur with the center of the Sun at
+              -(0.833 + 0.02933 sqrt(h)) deg, where h is the elevation of the
+              observatory in meters (e.g. -2.27 deg at the ORM). The term
+              -0.833 deg corresponds to the sea-level sunset and combines the
+              solar semidiameter with the standard refraction. The term
+              0.02933 sqrt(h) deg (1.76' sqrt(h)) is the dip of the visible
+              horizon seen from that elevation. Sunset therefore occurs later,
+              and sunrise earlier, than at sea level, by about 7 min at
+              2400 m. BinarAlt uses the same definition.
 
             - The dip of the horizon is not applied to the civil, nautical
-              and astronomical twilights (Sun's center at -6, -12 and
-              -18 deg, geometric altitude). Sunset and sunrise mark when the
-              solar disk is visible above the observer's horizon, which
-              depends on the line of sight from the observatory; the
-              twilights measure how much scattered sunlight is left in the
-              sky above the observer, which depends on how deep the Sun is
-              below the local horizontal plane, not on the visible horizon
-              (an elevation of a few km is negligible against the height of
-              the scattering layers of the atmosphere). The twilights, and
+              and astronomical twilights, which are defined by the geometric
+              altitude of the Sun's center at -6, -12 and -18 deg. Sunset and
+              sunrise mark the visibility of the solar disk above the horizon
+              of the observer, which depends on the line of sight from the
+              observatory. In contrast, the twilights measure the scattered
+              sunlight that remains in the sky above the observer. This light
+              depends on the depth of the Sun below the local horizontal plane
+              and not on the visible horizon. The reason is that an elevation
+              of a few km is negligible compared with the height of the
+              scattering layers of the atmosphere. The twilights, and
               therefore the dark time, keep their standard definition.
 
-            - The dip assumes an unobstructed horizon down to the sea (or a
-              flat plain), as at the ORM and the OT. Where mountains raise
+            - The dip assumes an unobstructed horizon down to the sea or to a
+              flat plain, as at the ORM and the OT. Where mountains raise
               the local horizon (e.g. CAHA, OHP), the real sunset can be
               earlier and the real sunrise later than computed.
 
-            - The night is the one that starts in the evening of 'night'
-              (local date) and ends the next morning: its local midnight is
-              searched around the mean local midnight (see Notes of
-              'visibility').
+            - The night starts in the evening of 'night' (local date) and
+              ends the next morning. Its local midnight is searched around
+              the mean local midnight (see the Notes of 'visibility').
 
-            - The night runs from sunset to sunrise; where the Sun does not
-              set or rise (polar day or night), it covers ±12 h around
-              midnight. Moonrise and moonset are only reported if they
-              happen within these limits, as in 'visibility'.
+            - The night runs from sunset to sunrise. Where the Sun does not
+              set or rise (polar day or night), the night covers ±12 h around
+              midnight. Moonrise and moonset are reported only if they occur
+              within these limits, as in 'visibility'.
 
-            - Dark time is the time with the Sun below -18 deg (between the
-              astronomical twilights), the same definition used by
-              'visibility', 'annual_visibility', 'periodic_event' and
-              'obs_phase_night'.
+            - Dark time is the time with the Sun below -18 deg, between the
+              astronomical twilights. The functions 'visibility',
+              'annual_visibility', 'periodic_event' and 'obs_phase_night' use
+              the same definition.
 
             - Bright time is commonly defined by a Moon illumination
-              ≳ 50-70 % with the Moon above the horizon. Bright time is
-              usually enough for high-SNR spectroscopy of bright OB stars,
-              while faint targets need dark or gray time.
+              ≳ 50-70 % with the Moon above the horizon. It is usually
+              sufficient for high-SNR spectroscopy of bright OB stars, whereas
+              faint targets require dark or gray time.
 
     ----------
     References
@@ -1436,8 +1453,8 @@ def visibility(
 
         min_alt : int | float | u.Quantity, optional
             Minimum altitude for a target to be considered observable, in
-            [0, 90] deg. If int or float, it is read in degrees. Default is
-            30 (airmass 2).
+            [0, 90] deg. An int or float is read in degrees.
+            Default is 30 (airmass 2).
 
         show : bool, optional
             If True, display the figure with plt.show(). Default is True.
@@ -1461,14 +1478,15 @@ def visibility(
                     Altitude of the Moon along the grid, in degrees.
 
                 - 'moon_illumination' : float
-                    Illuminated fraction of the Moon at midnight, in percent
-                    (0-100).
+                    Illuminated fraction of the Moon at midnight
+                    (the Sun’s lower culmination on the local meridian),
+                    in percent (0-100).
 
                 - 'events' : dict[str, str | None]
                     A dictionary keyed by night event ('sunset',
                     'civil_evening', 'nautical_evening', 'astro_evening',
                     'midnight', 'astro_morning', 'nautical_morning',
-                    'civil_morning', 'sunrise', 'moonrise', 'moonset'); each
+                    'civil_morning', 'sunrise', 'moonrise', 'moonset'). Each
                     value is its UTC time ('YYYY-MM-DD HH:MM'), or None if
                     the event does not happen within the plotted night.
 
@@ -1516,7 +1534,9 @@ def visibility(
                             altitude >= 'min_alt'.
 
                         - 'moon_sep' : float
-                            Separation from the Moon at midnight, in degrees.
+                            Separation from the Moon at midnight
+                            (the Sun’s lower culmination on the local meridian),
+                            in degrees.
 
                 - 'fig' : Figure
                     The matplotlib visibility figure.
@@ -1536,37 +1556,40 @@ def visibility(
     Notes
     -----
         1. ACCEPTED COORDINATE FORMATS
-            - Coordinates are converted into an astropy SkyCoord object (ICRS
-              unless another frame is given).
+            - Coordinates are converted into an astropy SkyCoord object. Its
+              frame is ICRS unless another frame is given.
 
-            - Single string with RA and Dec, separated by whitespace:
+            - A single string gives RA and Dec separated by whitespace:
                 >>> "05:35:17.3 -05:23:28"
                 >>> "05h35m17.3s -05d23m28s"
                 >>> "05 35 17.3 -05 23 28"   (space-separated sexagesimal, as copied from SIMBAD)
                 >>> "83.82208 -5.39111"
 
-            - Tuple or list (RA, Dec) of strings, numbers or astropy
-              quantities; strings accept the same notations as above:
+            - A tuple or list (RA, Dec) contains strings, numbers or astropy
+              quantities. The strings accept the same notations as above:
                 >>> ("05:35:17.3", "-05:23:28")
                 >>> ("05h35m17.3s", "-05d23m28s")
                 >>> ("05 35 17.3", "-05 23 28")
                 >>> ("83.82208", "-5.39111")
-                >>> [83.82208, -5.39111]
                 >>> (5.5881389 * u.hourangle, -5.39111 * u.deg)
+                >>> ["05h35m17.3s", "-05d23m28s"]
+                >>> ["05 35 17.3", "-05 23 28"]
+                >>> [83.82208, -5.39111]
+                >>> [5.5881389 * u.hourangle, -5.39111 * u.deg]
 
-            - Dictionary with 'ra' (or 'right_ascension') and 'dec' (or
-              'declination') keys, and optional 'unit' and 'frame' keys;
-              values accept the same notations as tuples:
+            - A dictionary contains the keys 'ra' (or 'right_ascension') and
+              'dec' (or 'declination'), and optionally 'unit' and 'frame'.
+              Its values accept the same notations as tuples:
                 >>> {'ra': "05:35:17.3", 'dec': "-05:23:28"}
                 >>> {'ra': 83.82208, 'dec': -5.39111, 'unit': "deg", 'frame': "icrs"}
 
-            - SkyCoord object:
+            - A SkyCoord object is also accepted:
                 >>> SkyCoord(83.82208 * u.deg, -5.39111 * u.deg, frame="icrs")
 
-            - RA values containing ':' or 'h' are read in hours; plain
+            - RA values containing ':' or 'h' are read in hours. Plain
               numbers, decimal strings and 'd'-style strings are read in
-              degrees, unless explicit units are given. Dec is always read
-              in degrees.
+              degrees unless explicit units are given. Dec is always read in
+              degrees.
 
             - A dictionary is interpreted as a single target when all its
               keys are coordinate keys ('ra', 'dec', 'right_ascension',
@@ -1574,7 +1597,7 @@ def visibility(
               otherwise.
 
         2. ACCEPTED OBSERVATORY FORMATS
-            - Pre-defined codes (case-insensitive):
+            - Pre-defined codes are case-insensitive:
                 >>> "OT"       : Observatorio del Teide (Tenerife, Spain)
                 >>> "ORM"      : Observatorio del Roque de los Muchachos (La Palma, Spain)
                 >>> "CAHA"     : Calar Alto Observatory (Almería, Spain)
@@ -1584,7 +1607,8 @@ def visibility(
                 >>> "SAAO"     : South African Astronomical Observatory (Sutherland)
                 >>> "MAUNAKEA" : Maunakea Observatories (Hawai'i, USA)
 
-            - Custom dictionary ('name' is optional):
+            - A custom dictionary gives the observatory parameters, of which
+              only 'name' is optional:
                 >>> {
                      'name': "My Observatory",
                      'longitude': -16.50972222,     # deg, East positive
@@ -1595,57 +1619,62 @@ def visibility(
 
         3. NIGHT
             - The grid runs from sunset to sunrise around the local midnight
-              of the night starting on 'night'. Where the Sun does not set or
-              rise (polar day or night), it covers ±12 h around midnight.
+              of the night that starts on 'night', defined as the lower
+              culmination of the Sun on the local meridian. Where the Sun does
+              not set or rise (polar day or night), the grid covers ±12 h
+              around midnight.
 
-            - Sunset and sunrise take place with the Sun's center at
-              -(0.833 + 0.0293 sqrt(h)) deg, with h the elevation of the
-              observatory in meters: the sea-level sunset (-0.833 deg, solar
-              semidiameter plus standard refraction) plus the dip of the
-              visible horizon seen from that elevation (e.g. -2.27 deg at the
-              ORM). The dip is not applied to the twilights (-6, -12 and
-              -18 deg), which depend on the depth of the Sun below the local
-              horizontal plane, not on the visible horizon. See the Notes of
-              'night_info'.
+            - Sunset and sunrise occur with the center of the Sun at
+              -(0.833 + 0.02933 sqrt(h)) deg, where h is the elevation of the
+              observatory in meters. This altitude combines the sea-level
+              value of -0.833 deg, which includes the solar semidiameter and
+              the standard refraction, with the dip of the visible horizon
+              seen from that elevation (e.g. -2.27 deg at the ORM). The dip is
+              not applied to the twilights (-6, -12 and -18 deg), which depend
+              on the depth of the Sun below the local horizontal plane and not
+              on the visible horizon. See the Notes of 'night_info'.
 
             - The local midnight is searched around the mean local midnight
-              (00:00 UTC of the next day minus longitude / 15 h), which
-              gives the right night at every longitude.
+              (00:00 UTC of the next day minus longitude / 15 h). This choice
+              selects the correct night at every longitude.
 
-            - Dark time is the time with the Sun below -18 deg. The
-              observable window of a target (Sun below -18 deg and altitude
-              >= 'min_alt') is interpolated linearly between grid points, so
-              that 'start', 'end' and 'hours' do not depend on the 2-min
-              grid (the same step as in 'obs_phase_night'). The same definition
-              is used by 'night_info', 'annual_visibility', 'periodic_event'
-              and 'obs_phase_night'.
+            - Dark time is the time with the Sun below -18 deg. The functions
+              'night_info', 'annual_visibility', 'periodic_event' and
+              'obs_phase_night' use the same definition.
+
+            - The limits of the observable window of a target (Sun below
+              -18 deg and altitude >= 'min_alt') are interpolated linearly
+              between grid points. Therefore, 'start', 'end' and 'hours' do
+              not depend on the 2-min grid, which has the same step as in
+              'obs_phase_night'.
 
             - Times are rounded to the nearest minute.
 
         4. PLOT
-            - Altitude of every target vs. UTC time; the transit is marked
-              with a dot, and the legend gives the observable dark hours.
-              The right axis gives the airmass sec(z).
+            - The plot shows the altitude of every target as a function of
+              UTC time. A dot marks the transit, and the legend gives the
+              observable dark hours. The right axis gives the airmass sec(z).
 
             - Shaded areas mark the day plus civil twilight, the nautical
-              twilight and the astronomical twilight (darker means brighter
-              sky); the dashed gray line is the Moon and the dotted red line
-              is 'min_alt'. The limits between shaded areas are interpolated
-              between grid points, so that consecutive areas touch without
-              gaps or overlaps.
+              twilight and the astronomical twilight, with darker shading for
+              a brighter sky. The dashed gray line shows the Moon, and the
+              dotted red line marks 'min_alt'. The limits between shaded areas
+              are interpolated between grid points, so that consecutive areas
+              touch without gaps or overlaps.
 
             - Sunset, sunrise and the civil, nautical and astronomical
-              twilights are marked with dotted vertical lines, labeled on
-              top of the plot.
+              twilights are marked with dotted vertical lines and labeled at
+              the top of the plot.
 
-            - Below the legend, a table gives the UTC times of the night
-              events (sunset, twilights, midnight, sunrise, moonrise and
+            - A table below the legend gives the UTC times (hh:mm) of the
+              night events (sunset, twilights, midnight, sunrise, moonrise and
               moonset), the length of the night (sunset to sunrise) and the
-              dark time (between astronomical twilights), as hh:mm; '--:--'
+              dark time (between astronomical twilights). The value '--:--'
               means that the event does not happen within the plotted night.
 
-            - Airmass is computed as sec(z), accurate to ~1% for z < 70 deg
-              (airmass < 3); closer to the horizon it is overestimated.
+            - The airmass is computed as sec(z), which is accurate to ~1% for
+              z < 70 deg (airmass < 3) and overestimates the airmass closer to
+              the horizon.
 
     ----------
     References
@@ -1662,7 +1691,8 @@ def visibility(
 
 
     # ##### PANORAMA #####
-    from .support.obs.obs_support import _check_bool, _check_min_alt, _check_night, _coord, _event_minute, _format_hhmm, _get_observer, _is_event, _mean_midnight, _observable, _solar_midnight, _sun_horizon
+    from .support.obs.obs_support import _check_min_alt, _check_night, _coord, _event_minute, _format_hhmm, _get_observer, _is_event, _mean_midnight, _observable, _solar_midnight, _sun_horizon
+    from .support.units.units_support import _check_bool, _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -1671,10 +1701,7 @@ def visibility(
     if isinstance(targets, dict) and len(targets) > 0 and not {str(k).strip().lower() for k in targets} <= coord_keys:  # {name: coordinates}
         targets_obs = {}  # Target name -> SkyCoord, in the input order
         for name, c in targets.items():
-            if not isinstance(name, str):
-                raise TypeError(f"Target names (keys of 'targets') must be strings. Got {type(name).__name__}.")
-            elif not name.strip():
-                raise ValueError(f"Target names (keys of 'targets') must not be empty. Got '{name}'.")
+            _check_string(name, "targets", "Target name (dictionary key)")
             targets_obs[name] = _coord(c, f"targets['{name}']")  # The target name appears in the error messages
     else:  # Single target
         targets_obs = {'Target' : _coord(targets, "targets")}
@@ -1973,8 +2000,8 @@ def annual_visibility(
 
         min_alt : int | float | u.Quantity, optional
             Minimum altitude for the target to be considered observable, in
-            [0, 90] deg. If int or float, it is read in degrees. Default is
-            30.
+            [0, 90] deg. An int or float is read in degrees.
+            Default is 30.
 
         show : bool, optional
             If True, display the figure with plt.show(). Default is True.
@@ -2003,7 +2030,8 @@ def annual_visibility(
 
                 - 'alt_midnight' : np.ndarray[float]
                     Altitude of the target at the local (true solar)
-                    midnight of each night, in degrees.
+                    midnight of each night, i.e. at the lower culmination of
+                    the Sun on the local meridian, in degrees.
 
                 - 'max_alt' : np.ndarray[float]
                     Maximum altitude of the target during the dark time of
@@ -2040,40 +2068,43 @@ def annual_visibility(
     Notes
     -----
         1. ACCEPTED COORDINATE FORMATS
-            - Coordinates are converted into an astropy SkyCoord object (ICRS
-              unless another frame is given).
+            - Coordinates are converted into an astropy SkyCoord object. Its
+              frame is ICRS unless another frame is given.
 
-            - Single string with RA and Dec, separated by whitespace:
+            - A single string gives RA and Dec separated by whitespace:
                 >>> "05:35:17.3 -05:23:28"
                 >>> "05h35m17.3s -05d23m28s"
                 >>> "05 35 17.3 -05 23 28"   (space-separated sexagesimal, as copied from SIMBAD)
                 >>> "83.82208 -5.39111"
 
-            - Tuple or list (RA, Dec) of strings, numbers or astropy
-              quantities; strings accept the same notations as above:
+            - A tuple or list (RA, Dec) contains strings, numbers or astropy
+              quantities. The strings accept the same notations as above:
                 >>> ("05:35:17.3", "-05:23:28")
                 >>> ("05h35m17.3s", "-05d23m28s")
                 >>> ("05 35 17.3", "-05 23 28")
                 >>> ("83.82208", "-5.39111")
-                >>> [83.82208, -5.39111]
                 >>> (5.5881389 * u.hourangle, -5.39111 * u.deg)
+                >>> ["05h35m17.3s", "-05d23m28s"]
+                >>> ["05 35 17.3", "-05 23 28"]
+                >>> [83.82208, -5.39111]
+                >>> [5.5881389 * u.hourangle, -5.39111 * u.deg]
 
-            - Dictionary with 'ra' (or 'right_ascension') and 'dec' (or
-              'declination') keys, and optional 'unit' and 'frame' keys;
-              values accept the same notations as tuples:
+            - A dictionary contains the keys 'ra' (or 'right_ascension') and
+              'dec' (or 'declination'), and optionally 'unit' and 'frame'.
+              Its values accept the same notations as tuples:
                 >>> {'ra': "05:35:17.3", 'dec': "-05:23:28"}
                 >>> {'ra': 83.82208, 'dec': -5.39111, 'unit': "deg", 'frame': "icrs"}
 
-            - SkyCoord object:
+            - A SkyCoord object is also accepted:
                 >>> SkyCoord(83.82208 * u.deg, -5.39111 * u.deg, frame="icrs")
 
-            - RA values containing ':' or 'h' are read in hours; plain
+            - RA values containing ':' or 'h' are read in hours. Plain
               numbers, decimal strings and 'd'-style strings are read in
-              degrees, unless explicit units are given. Dec is always read
-              in degrees.
+              degrees unless explicit units are given. Dec is always read in
+              degrees.
 
         2. ACCEPTED OBSERVATORY FORMATS
-            - Pre-defined codes (case-insensitive):
+            - Pre-defined codes are case-insensitive:
                 >>> "OT"       : Observatorio del Teide (Tenerife, Spain)
                 >>> "ORM"      : Observatorio del Roque de los Muchachos (La Palma, Spain)
                 >>> "CAHA"     : Calar Alto Observatory (Almería, Spain)
@@ -2083,7 +2114,8 @@ def annual_visibility(
                 >>> "SAAO"     : South African Astronomical Observatory (Sutherland)
                 >>> "MAUNAKEA" : Maunakea Observatories (Hawai'i, USA)
 
-            - Custom dictionary ('name' is optional):
+            - A custom dictionary gives the observatory parameters, of which
+              only 'name' is optional:
                 >>> {
                      'name': "My Observatory",
                      'longitude': -16.50972222,     # deg, East positive
@@ -2094,11 +2126,11 @@ def annual_visibility(
 
         3. COMPUTATION
             - Each night is sampled every 5 min from mean local noon to the
-              next mean local noon (from the observatory longitude). The
-              twilight and 'min_alt' crossings are interpolated linearly
-              between grid points, so that 'hours', 'dark_hours' and
-              'max_alt' agree with 'visibility' and 'night_info' to a few
-              seconds.
+              next mean local noon, computed from the longitude of the
+              observatory. The twilight and 'min_alt' crossings are
+              interpolated linearly between grid points, so that 'hours',
+              'dark_hours' and 'max_alt' agree with 'visibility' and
+              'night_info' to a few seconds.
 
             - Dark time is the time with the Sun below -18 deg, as in
               'night_info', 'visibility', 'periodic_event' and
@@ -2107,29 +2139,30 @@ def annual_visibility(
             - The local midnight is the true solar midnight (Sun at lower
               culmination), as in 'night_info' and 'visibility'. It is
               computed from the apparent hour angle of the Sun at mean local
-              midnight; the two differ by the equation of time (< 17 min).
+              midnight. The true and mean midnights differ by the equation of
+              time (< 17 min).
 
-            - Typical use: choosing the semester and dates for a proposal,
-              and estimating how many epochs of a spectroscopic binary can
-              be secured in a campaign. Use 'visibility' for the detailed
-              plan of a given night.
+            - The function is typically used to choose the semester and
+              dates for a proposal and to estimate how many epochs of a
+              spectroscopic binary can be secured in a campaign. 'visibility'
+              provides the detailed plan of a given night.
 
         4. PLOT
-            - Upper panel: maximum altitude of the target during the dark
-              time of each night (shaded) and altitude at local midnight
-              (black line); the dotted red line is 'min_alt'.
+            - The upper panel shows the maximum altitude of the target during
+              the dark time of each night (shaded) and the altitude at local
+              midnight (black line). The dotted red line marks 'min_alt'.
 
-            - Lower panel: dark hours with the target above 'min_alt'
-              (shaded) and total dark time (black line).
+            - The lower panel shows the dark hours with the target above
+              'min_alt' (shaded) and the total dark time (black line).
 
             - Both panels show the Moon illumination at local midnight
               (dotted gray line, right axis) and share the date axis.
 
             - Each night covers one day on the date axis, from its starting
-              date to the next one, so the axis runs from 'start_date' to
-              'start_date' + 'n_nights' days (the morning after the last
-              night). Both limits are always labeled, e.g. 2026-10-01 and
-              2027-10-01 for 365 nights starting on 2026-10-01.
+              date to the next one. The axis therefore runs from 'start_date'
+              to 'start_date' + 'n_nights' days, which is the morning after
+              the last night. Both limits are always labeled, e.g. 2026-10-01
+              and 2027-10-01 for 365 nights starting on 2026-10-01.
 
     ----------
     References
@@ -2145,12 +2178,12 @@ def annual_visibility(
     from datetime import datetime, timedelta
     import matplotlib.dates as mdates
     import matplotlib.pyplot as plt
-    import numbers
     import numpy as np
 
 
     # ##### PANORAMA #####
-    from .support.obs.obs_support import _above, _check_bool, _check_min_alt, _check_night, _coord, _get_observer, _observable, _solar_midnight
+    from .support.obs.obs_support import _above, _check_min_alt, _check_night, _coord, _get_observer, _observable, _solar_midnight
+    from .support.units.units_support import _check_bool, _check_integer
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -2161,10 +2194,7 @@ def annual_visibility(
     #
     start_str = _check_night(start_date, "start_date", "Start date")
     #
-    if not isinstance(n_nights, numbers.Integral) or isinstance(n_nights, bool):
-        raise TypeError(f"Number of nights 'n_nights' must be an integer. Got {type(n_nights).__name__}.")
-    elif n_nights <= 0:
-        raise ValueError(f"Number of nights 'n_nights' must be positive. Got {n_nights}.")
+    n_nights = _check_integer(n_nights, "n_nights", "Number of nights", constraint="positive")
     n_nights = int(n_nights)  # Python int (also for NumPy integers)
     #
     min_alt = _check_min_alt(min_alt)
@@ -2344,6 +2374,7 @@ def periodic_event(
                    coords      : str | tuple[str | float, str | float] | list[str | float] | dict | SkyCoord,
                    period      : int | float,
                    observatory : str | dict,
+                   bjd0        : int | float | None = None,
                    hjd0        : int | float | None = None,
                    jd0         : int | float | None = None,
                    start_time  : str | datetime | Time | None = None,
@@ -2366,32 +2397,40 @@ def periodic_event(
         observatory : str | dict
             Observatory parameters. See Notes.
 
+        bjd0 : int | float | None, optional
+            Reference epoch of the periodic event (phase 0) as a Barycentric
+            Julian Date (TDB). It has the highest priority. At least one of
+            'bjd0', 'hjd0' and 'jd0' must be given. See Notes.
+            Default is None.
+
         hjd0 : int | float | None, optional
             Reference epoch of the periodic event (phase 0) as a Heliocentric
-            Julian Date (UTC). Optional if 'jd0' is provided; if both are
-            given, 'hjd0' is used. Default is None.
+            Julian Date (UTC). Used if 'bjd0' is not given. See Notes.
+            Default is None.
 
         jd0 : int | float | None, optional
             Reference epoch of the periodic event (phase 0) as a Julian Date
-            (UTC). Optional if 'hjd0' is provided. Default is None.
+            (UTC). Used if neither 'bjd0' nor 'hjd0' is given. See Notes.
+            Default is None.
 
         start_time : str | datetime | Time | None, optional
             Time from which events are searched (UTC), e.g. 'YYYY-MM-DD' or
             'YYYY-MM-DD HH:MM:SS'. Default is None (current UTC time).
 
         n_events : int, optional
-            Number of upcoming events to compute. Must be positive. Default
-            is 10.
+            Number of upcoming events to compute. Must be positive.
+            Default is 10.
 
         min_alt : int | float | u.Quantity, optional
             Minimum altitude for an event to be considered observable, in
-            [0, 90] deg. If int or float, it is read in degrees. Default is
-            30.
+            [0, 90] deg. An int or float is read in degrees.
+            Default is 30.
 
         phase : int | float, optional
             Phase of the event with respect to the reference epoch, in
-            [0, 1). E.g. 0 for primary eclipses, 0.5 for secondary eclipses
-            of circular orbits, 0.25 / 0.75 for quadratures. Default is 0.
+            [0, 1). Typical values are 0 for primary eclipses, 0.5 for
+            secondary eclipses of circular orbits and 0.25 / 0.75 for
+            quadratures. Default is 0.
 
     -------
     Returns
@@ -2404,11 +2443,14 @@ def periodic_event(
                 - 'period' : float
                     Period in days (input value).
 
+                - 'bjd0' : float
+                    Reference epoch as a Barycentric Julian Date (TDB).
+
                 - 'hjd0' : float
-                    Reference Heliocentric Julian Date (UTC).
+                    Reference epoch as a Heliocentric Julian Date (UTC).
 
                 - 'jd0' : float
-                    Reference Julian Date (UTC).
+                    Reference epoch as a Julian Date (UTC).
 
                 - 'phase' : float
                     Phase of the events (input value).
@@ -2426,12 +2468,18 @@ def periodic_event(
                 - 'events' : list[str]
                     UTC times of the events ('YYYY-MM-DD HH:MM:SS').
 
+                - 'events_bjd' : list[float]
+                    Barycentric Julian Dates (TDB) of the events.
+
                 - 'events_hjd' : list[float]
                     Heliocentric Julian Dates (UTC) of the events.
 
+                - 'events_jd' : list[float]
+                    Julian Dates (UTC) of the events, at the observatory.
+
                 - 'observable' : list[bool]
-                    True if the event happens during the astronomical night
-                    (Sun below -18 deg) with the target above 'min_alt'.
+                    True if the event happens during dark time (Sun below
+                    -18 deg) with the target above 'min_alt'.
 
                 - 'altitude' : list[float]
                     Altitude of the target at each event, in degrees.
@@ -2451,40 +2499,43 @@ def periodic_event(
     Notes
     -----
         1. ACCEPTED COORDINATE FORMATS
-            - Coordinates are converted into an astropy SkyCoord object (ICRS
-              unless another frame is given).
+            - Coordinates are converted into an astropy SkyCoord object. Its
+              frame is ICRS unless another frame is given.
 
-            - Single string with RA and Dec, separated by whitespace:
+            - A single string gives RA and Dec separated by whitespace:
                 >>> "05:35:17.3 -05:23:28"
                 >>> "05h35m17.3s -05d23m28s"
                 >>> "05 35 17.3 -05 23 28"   (space-separated sexagesimal, as copied from SIMBAD)
                 >>> "83.82208 -5.39111"
 
-            - Tuple or list (RA, Dec) of strings, numbers or astropy
-              quantities; strings accept the same notations as above:
+            - A tuple or list (RA, Dec) contains strings, numbers or astropy
+              quantities. The strings accept the same notations as above:
                 >>> ("05:35:17.3", "-05:23:28")
                 >>> ("05h35m17.3s", "-05d23m28s")
                 >>> ("05 35 17.3", "-05 23 28")
                 >>> ("83.82208", "-5.39111")
-                >>> [83.82208, -5.39111]
                 >>> (5.5881389 * u.hourangle, -5.39111 * u.deg)
+                >>> ["05h35m17.3s", "-05d23m28s"]
+                >>> ["05 35 17.3", "-05 23 28"]
+                >>> [83.82208, -5.39111]
+                >>> [5.5881389 * u.hourangle, -5.39111 * u.deg]
 
-            - Dictionary with 'ra' (or 'right_ascension') and 'dec' (or
-              'declination') keys, and optional 'unit' and 'frame' keys;
-              values accept the same notations as tuples:
+            - A dictionary contains the keys 'ra' (or 'right_ascension') and
+              'dec' (or 'declination'), and optionally 'unit' and 'frame'.
+              Its values accept the same notations as tuples:
                 >>> {'ra': "05:35:17.3", 'dec': "-05:23:28"}
                 >>> {'ra': 83.82208, 'dec': -5.39111, 'unit': "deg", 'frame': "icrs"}
 
-            - SkyCoord object:
+            - A SkyCoord object is also accepted:
                 >>> SkyCoord(83.82208 * u.deg, -5.39111 * u.deg, frame="icrs")
 
-            - RA values containing ':' or 'h' are read in hours; plain
+            - RA values containing ':' or 'h' are read in hours. Plain
               numbers, decimal strings and 'd'-style strings are read in
-              degrees, unless explicit units are given. Dec is always read
-              in degrees.
+              degrees unless explicit units are given. Dec is always read in
+              degrees.
 
         2. ACCEPTED OBSERVATORY FORMATS
-            - Pre-defined codes (case-insensitive):
+            - Pre-defined codes are case-insensitive:
                 >>> "OT"       : Observatorio del Teide (Tenerife, Spain)
                 >>> "ORM"      : Observatorio del Roque de los Muchachos (La Palma, Spain)
                 >>> "CAHA"     : Calar Alto Observatory (Almería, Spain)
@@ -2494,7 +2545,8 @@ def periodic_event(
                 >>> "SAAO"     : South African Astronomical Observatory (Sutherland)
                 >>> "MAUNAKEA" : Maunakea Observatories (Hawai'i, USA)
 
-            - Custom dictionary ('name' is optional):
+            - A custom dictionary gives the observatory parameters, of which
+              only 'name' is optional:
                 >>> {
                      'name': "My Observatory",
                      'longitude': -16.50972222,     # deg, East positive
@@ -2503,25 +2555,47 @@ def periodic_event(
                      'timezone': "Atlantic/Canary"  # IANA timezone name
                     }
 
-        3. EPHEMERIS
-            - Events follow the linear ephemeris:
+        3. REFERENCE EPOCH
+            - The reference epoch can be given as a BJD_TDB ('bjd0'), an HJD
+              in UTC ('hjd0') or a JD in UTC ('jd0'), in this order of
+              priority. If several are given, the first one is used and a
+              warning is issued.
+
+            - Whatever its time stamp, the epoch is converted to BJD_TDB at
+              that instant. A JD is taken as the time at which the light
+              reached the observatory. The epoch is returned in the three time
+              stamps ('bjd0', 'hjd0' and 'jd0'), and the same epoch gives the
+              same events in any of them.
+
+        4. EPHEMERIS
+            - Events follow the linear ephemeris, in BJD_TDB:
                     T(E) = T0 + (phase + E) * P
-              in the time scale of the reference epoch.
+              BJD_TDB is the time stamp in which the period of the object is
+              constant, because the light-travel time to the observatory
+              changes along the year (up to ±8.3 min) and TDB has no leap
+              seconds.
 
-            - If 'hjd0' is given, the ephemeris is linear in HJD and each
-              event is converted to geocentric UTC by removing the
-              heliocentric light-travel time at that date (up to ±8.3 min).
-              If only 'jd0' is given, the ephemeris is applied directly in JD.
+            - Each event is converted to the UTC time at which its light
+              reaches the observatory by removing the barycentric
+              light-travel time at that date. This conversion uses a
+              fixed-point iteration (< 1 ms). The HJD (UTC) of the event is
+              reported for reference.
 
-            - HJD values are in UTC (classical convention). The difference
-              with BJD_TDB (~1 min) is negligible for planning purposes.
+            - Apart from the TDB - UTC offset (~69 s), which the conversion of
+              the epoch takes into account, HJD-based ephemerides differ from
+              BJD_TDB ones by the heliocentric-barycentric difference (a few
+              seconds), which is negligible for planning. In contrast, JD-based
+              ephemerides applied linearly in JD would be wrong by up to ±8.3
+              min. For this reason, JD epochs are converted.
 
-            - The uncertainty of the predicted times grows linearly with the
-              number of cycles: σ_T(E) ≈ sqrt(σ_T0^2 + E^2 σ_P^2).
+            - The uncertainty of the predicted times grows with the number of
+              cycles, and linearly for large E: σ_T(E) ≈ sqrt(σ_T0^2 + E^2
+              σ_P^2).
 
     ----------
     References
     ----------
+        - Eastman, J., Siverd, R. & Gaudi, B. S. 2010, PASP, 122, 935.
         - Morris, B. M., Tollerud, E., Sipőcz, B. et al. 2018, AJ, 155, 128.
     """
 
@@ -2530,13 +2604,12 @@ def periodic_event(
     from astroplan import FixedTarget
     from astropy.time import Time
     import astropy.units as u
-    import numbers
     import numpy as np
 
 
     # ##### PANORAMA #####
-    from .support.obs.obs_support import _check_epochs, _check_min_alt, _check_period, _check_time, _coord, _get_observer, _reference_epochs
-    from .support.units.units_support import _check_real
+    from .support.obs.obs_support import _bjd_tdb, _check_epochs, _check_min_alt, _check_period, _check_time, _coord, _get_observer, _reference_epochs, _utc_from_bjd
+    from .support.units.units_support import _check_integer, _check_real
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -2548,15 +2621,11 @@ def periodic_event(
     #
     observatory_obs = _get_observer(observatory)
     #
-    hjd0, jd0, hjd_flag = _check_epochs(hjd0, jd0)  # hjd_flag = True: the ephemeris is defined in HJD
+    bjd0, hjd0, jd0, epoch_scale = _check_epochs(bjd0, hjd0, jd0)  # Priority: BJD, HJD, JD
     #
     t_start = _check_time(start_time, "start_time", "Start time")  # None -> now
     #
-    if not isinstance(n_events, numbers.Integral) or isinstance(n_events, bool):
-        raise TypeError(f"Number of periodic events 'n_events' must be an integer. Got {type(n_events).__name__}.")
-    elif n_events <= 0:
-        raise ValueError(f"Number of periodic events 'n_events' must be positive. Got {n_events}.")
-    n_events = int(n_events)
+    n_events = _check_integer(n_events, "n_events", "Number of periodic events", constraint="positive")
     #
     min_alt = _check_min_alt(min_alt)
     #
@@ -2567,6 +2636,7 @@ def periodic_event(
     results_dict = {
                     'coords'      : coords_obs,
                     'period'      : period,
+                    'bjd0'        : np.nan,
                     'hjd0'        : np.nan,
                     'jd0'         : np.nan,
                     'phase'       : phase,
@@ -2574,7 +2644,9 @@ def periodic_event(
                     'start_time'  : str(t_start.strftime("%Y-%m-%d %H:%M:%S")),
                     'cycles'      : [],
                     'events'      : [],
+                    'events_bjd'  : [],
                     'events_hjd'  : [],
+                    'events_jd'   : [],
                     'observable'  : [],
                     'altitude'    : [],
                    }
@@ -2582,35 +2654,23 @@ def periodic_event(
 
     # ####################  COMPUTATION  ####################
     # ##########  REFERENCE EPOCH  ##########
-    location  = observatory_obs.location
-    hjd0, jd0 = _reference_epochs(hjd0, jd0, hjd_flag, coords_obs, location)
+    location        = observatory_obs.location
+    bjd0, hjd0, jd0 = _reference_epochs(bjd0, hjd0, jd0, epoch_scale, coords_obs, location)  # The same instant in the three time stamps
 
 
-    # ##########  EVENTS (EPHEMERIS TIME SCALE)  ##########
-    if hjd_flag:
-        t_ref  = hjd0 + phase * period  # Event epoch in HJD
-        t_from = t_start.utc.jd + t_start.light_travel_time(coords_obs, "heliocentric", location=location).to_value(u.day)  # Start time in HJD
-    else:
-        t_ref  = jd0 + phase * period  # Event epoch in JD
-        t_from = t_start.utc.jd
+    # ##########  EVENTS (BJD_TDB)  ##########
+    t_ref  = bjd0 + phase * period  # Epoch of the event, in BJD_TDB
+    t_from = float(_bjd_tdb(t_start, coords_obs, location)[0])  # Start time, in BJD_TDB
 
     first_cycle = int(np.ceil((t_from - t_ref) / period))  # First event after the start time
     cycles      = first_cycle + np.arange(n_events)  # Cycle numbers E of the next 'n_events' events
-    events_ref  = t_ref + cycles * period  # T(E) = T0 + (phase + E) * P, in the time stamp of the ephemeris
+    events_bjd  = t_ref + cycles * period  # T(E) = T0 + (phase + E) * P, in BJD_TDB
 
 
     # ##########  EVENTS (UTC)  ##########
-    if hjd_flag:  # Remove the heliocentric light-travel time at each event (two iterations converge to < 1 ms)
-        events_jd = events_ref.copy()  # First guess: JD = HJD
-        for _ in range(2):
-            ltt_helio = Time(events_jd, format="jd", scale="utc").light_travel_time(coords_obs, "heliocentric", location=location)
-            events_jd = events_ref - ltt_helio.to_value(u.day)  # JD = HJD - light-travel time (evaluated at the current JD)
-        events_hjd = events_ref
-    else:
-        events_jd  = events_ref  # Ephemeris already in JD
-        ltt_helio  = Time(events_jd, format="jd", scale="utc").light_travel_time(coords_obs, "heliocentric", location=location)
-        events_hjd = events_jd + ltt_helio.to_value(u.day)  # HJD reported for reference
-    event_times = Time(events_jd, format="jd", scale="utc")  # Geocentric UTC times of the events
+    event_times = _utc_from_bjd(events_bjd, coords_obs, location)  # UTC times at which the light of each event reaches the observatory
+    ltt_helio   = event_times.light_travel_time(coords_obs, "heliocentric", location=location)
+    events_hjd  = event_times.utc.jd + ltt_helio.to_value(u.day)  # HJD (UTC), reported for reference
 
 
     # ##########  OBSERVABILITY  ##########
@@ -2623,11 +2683,14 @@ def periodic_event(
 
     # ####################  OUTPUT  ####################
     results_dict.update({
+                         'bjd0'       : bjd0,
                          'hjd0'       : hjd0,
                          'jd0'        : jd0,
                          'cycles'     : [int(c) for c in cycles],
                          'events'     : [str(t.strftime("%Y-%m-%d %H:%M:%S")) for t in event_times],
+                         'events_bjd' : [float(t) for t in events_bjd],
                          'events_hjd' : [float(t) for t in events_hjd],
+                         'events_jd'  : [float(t) for t in event_times.utc.jd],
                          'observable' : [bool(o) for o in observable],
                          'altitude'   : [float(a) for a in np.atleast_1d(altitude.to(u.deg).value)],
                         })
@@ -2642,6 +2705,7 @@ def obs_phase(
               period      : int | float,
               observatory : str | dict,
               times       : str | datetime | Time | list[str | datetime | Time],
+              bjd0        : int | float | None = None,
               hjd0        : int | float | None = None,
               jd0         : int | float | None = None
     ) -> dict[str, SkyCoord | float | Observer | list]:
@@ -2664,14 +2728,18 @@ def obs_phase(
             Observation time(s) in UTC, in any format accepted by
             astropy.time.Time (e.g. 'YYYY-MM-DD HH:MM:SS').
 
+        bjd0 : int | float | None, optional
+            Reference epoch (phase 0) as a Barycentric Julian Date (TDB). It
+            has the highest priority. At least one of 'bjd0', 'hjd0' and
+            'jd0' must be given. See Notes. Default is None.
+
         hjd0 : int | float | None, optional
             Reference epoch (phase 0) as a Heliocentric Julian Date (UTC).
-            Optional if 'jd0' is provided; if both are given, 'hjd0' is used.
-            Default is None.
+            Used if 'bjd0' is not given. See Notes. Default is None.
 
         jd0 : int | float | None, optional
-            Reference epoch (phase 0) as a Julian Date (UTC). Optional if
-            'hjd0' is provided. Default is None.
+            Reference epoch (phase 0) as a Julian Date (UTC). Used if neither
+            'bjd0' nor 'hjd0' is given. See Notes. Default is None.
 
     -------
     Returns
@@ -2687,20 +2755,26 @@ def obs_phase(
                 - 'observatory' : Observer
                     The observatory object (location and timezone).
 
+                - 'bjd0' : float
+                    Reference epoch as a Barycentric Julian Date (TDB).
+
                 - 'hjd0' : float
-                    Reference Heliocentric Julian Date (UTC).
+                    Reference epoch as a Heliocentric Julian Date (UTC).
 
                 - 'jd0' : float
-                    Reference Julian Date (UTC).
+                    Reference epoch as a Julian Date (UTC).
 
                 - 'times' : list[str]
                     Observation times ('YYYY-MM-DD HH:MM:SS' UTC).
 
-                - 'times_jd' : list[float]
-                    Observation times as Julian Dates (UTC).
+                - 'times_bjd' : list[float]
+                    Observation times as Barycentric Julian Dates (TDB).
 
                 - 'times_hjd' : list[float]
                     Observation times as Heliocentric Julian Dates (UTC).
+
+                - 'times_jd' : list[float]
+                    Observation times as Julian Dates (UTC).
 
                 - 'phases' : list[float]
                     Phases in [0, 1).
@@ -2720,40 +2794,43 @@ def obs_phase(
     Notes
     -----
         1. ACCEPTED COORDINATE FORMATS
-            - Coordinates are converted into an astropy SkyCoord object (ICRS
-              unless another frame is given).
+            - Coordinates are converted into an astropy SkyCoord object. Its
+              frame is ICRS unless another frame is given.
 
-            - Single string with RA and Dec, separated by whitespace:
+            - A single string gives RA and Dec separated by whitespace:
                 >>> "05:35:17.3 -05:23:28"
                 >>> "05h35m17.3s -05d23m28s"
                 >>> "05 35 17.3 -05 23 28"   (space-separated sexagesimal, as copied from SIMBAD)
                 >>> "83.82208 -5.39111"
 
-            - Tuple or list (RA, Dec) of strings, numbers or astropy
-              quantities; strings accept the same notations as above:
+            - A tuple or list (RA, Dec) contains strings, numbers or astropy
+              quantities. The strings accept the same notations as above:
                 >>> ("05:35:17.3", "-05:23:28")
                 >>> ("05h35m17.3s", "-05d23m28s")
                 >>> ("05 35 17.3", "-05 23 28")
                 >>> ("83.82208", "-5.39111")
-                >>> [83.82208, -5.39111]
                 >>> (5.5881389 * u.hourangle, -5.39111 * u.deg)
+                >>> ["05h35m17.3s", "-05d23m28s"]
+                >>> ["05 35 17.3", "-05 23 28"]
+                >>> [83.82208, -5.39111]
+                >>> [5.5881389 * u.hourangle, -5.39111 * u.deg]
 
-            - Dictionary with 'ra' (or 'right_ascension') and 'dec' (or
-              'declination') keys, and optional 'unit' and 'frame' keys;
-              values accept the same notations as tuples:
+            - A dictionary contains the keys 'ra' (or 'right_ascension') and
+              'dec' (or 'declination'), and optionally 'unit' and 'frame'.
+              Its values accept the same notations as tuples:
                 >>> {'ra': "05:35:17.3", 'dec': "-05:23:28"}
                 >>> {'ra': 83.82208, 'dec': -5.39111, 'unit': "deg", 'frame': "icrs"}
 
-            - SkyCoord object:
+            - A SkyCoord object is also accepted:
                 >>> SkyCoord(83.82208 * u.deg, -5.39111 * u.deg, frame="icrs")
 
-            - RA values containing ':' or 'h' are read in hours; plain
+            - RA values containing ':' or 'h' are read in hours. Plain
               numbers, decimal strings and 'd'-style strings are read in
-              degrees, unless explicit units are given. Dec is always read
-              in degrees.
+              degrees unless explicit units are given. Dec is always read in
+              degrees.
 
         2. ACCEPTED OBSERVATORY FORMATS
-            - Pre-defined codes (case-insensitive):
+            - Pre-defined codes are case-insensitive:
                 >>> "OT"       : Observatorio del Teide (Tenerife, Spain)
                 >>> "ORM"      : Observatorio del Roque de los Muchachos (La Palma, Spain)
                 >>> "CAHA"     : Calar Alto Observatory (Almería, Spain)
@@ -2763,7 +2840,8 @@ def obs_phase(
                 >>> "SAAO"     : South African Astronomical Observatory (Sutherland)
                 >>> "MAUNAKEA" : Maunakea Observatories (Hawai'i, USA)
 
-            - Custom dictionary ('name' is optional):
+            - A custom dictionary gives the observatory parameters, of which
+              only 'name' is optional:
                 >>> {
                      'name': "My Observatory",
                      'longitude': -16.50972222,     # deg, East positive
@@ -2772,14 +2850,31 @@ def obs_phase(
                      'timezone': "Atlantic/Canary"  # IANA timezone name
                     }
 
-        3. PHASES
-            - Phases are computed as:
-                    φ = ((t - T0) mod P) / P
-              using HJD for both t and T0 if 'hjd0' is given, and JD
-              otherwise.
+        3. REFERENCE EPOCH
+            - The reference epoch can be given as a BJD_TDB ('bjd0'), an HJD
+              in UTC ('hjd0') or a JD in UTC ('jd0'), in this order of
+              priority. If several are given, the first one is used and a
+              warning is issued.
 
-            - HJD values are in UTC (classical convention). For timing
-              analyses use BJD_TDB from 'bary_corr'.
+            - Whatever its time stamp, the epoch is converted to BJD_TDB at
+              that instant and returned in the three time stamps ('bjd0',
+              'hjd0' and 'jd0').
+
+        4. PHASES
+            - Phases are computed in BJD_TDB, for both the observation times
+              and the reference epoch:
+                    φ = ((t - T0) mod P) / P
+              BJD_TDB is the time stamp in which the period of the object is
+              constant. The same epoch therefore gives the same phases whether
+              it is given as BJD, HJD or JD.
+
+            - HJD values are in UTC, following the classical convention. The
+              values 'times_hjd' and 'times_jd' are reported for reference.
+
+    ----------
+    References
+    ----------
+        - Eastman, J., Siverd, R. & Gaudi, B. S. 2010, PASP, 122, 935.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -2789,7 +2884,7 @@ def obs_phase(
 
 
     # ##### PANORAMA #####
-    from .support.obs.obs_support import _check_epochs, _check_period, _check_times, _coord, _get_observer, _phases, _reference_epochs
+    from .support.obs.obs_support import _bjd_tdb, _check_epochs, _check_period, _check_times, _coord, _get_observer, _phases, _reference_epochs
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -2802,7 +2897,7 @@ def obs_phase(
     #
     astropy_times = _check_times(times, "times", "Observation time")  # Array-valued Time (UTC)
     #
-    hjd0, jd0, hjd_flag = _check_epochs(hjd0, jd0)  # hjd_flag = True: the ephemeris is defined in HJD
+    bjd0, hjd0, jd0, epoch_scale = _check_epochs(bjd0, hjd0, jd0)  # Priority: BJD, HJD, JD
 
 
     # ##########  DICTIONARY  ##########
@@ -2810,38 +2905,43 @@ def obs_phase(
                     'coords'      : coords_obs,
                     'period'      : period,
                     'observatory' : observatory_obs,
+                    'bjd0'        : np.nan,
                     'hjd0'        : np.nan,
                     'jd0'         : np.nan,
                     'times'       : [],
-                    'times_jd'    : [],
+                    'times_bjd'   : [],
                     'times_hjd'   : [],
+                    'times_jd'    : [],
                     'phases'      : [],
                    }
 
 
     # ####################  COMPUTATION  ####################
     # ##########  REFERENCE EPOCH  ##########
-    location  = observatory_obs.location
-    hjd0, jd0 = _reference_epochs(hjd0, jd0, hjd_flag, coords_obs, location)
+    location        = observatory_obs.location
+    bjd0, hjd0, jd0 = _reference_epochs(bjd0, hjd0, jd0, epoch_scale, coords_obs, location)  # The same instant in the three time stamps
 
 
     # ##########  TIME CONVERSIONS  ##########
     ltt_helio = astropy_times.light_travel_time(coords_obs, "heliocentric", location=location)  # Heliocentric light-travel time at each observation
     times_jd  = np.atleast_1d(astropy_times.utc.jd)  # JD (UTC)
     times_hjd = times_jd + np.atleast_1d(ltt_helio.to_value(u.day))  # HJD (UTC)
+    times_bjd = _bjd_tdb(astropy_times, coords_obs, location)  # BJD_TDB
 
 
     # ##########  PHASES  ##########
-    phases = _phases(astropy_times, coords_obs, location, period, hjd0, jd0, hjd_flag)  # From HJD if 'hjd0' was given, from JD otherwise
+    phases = _phases(astropy_times, coords_obs, location, period, bjd0)  # Always in BJD_TDB
 
 
     # ####################  OUTPUT  ####################
     results_dict.update({
+                         'bjd0'      : bjd0,
                          'hjd0'      : hjd0,
                          'jd0'       : jd0,
                          'times'     : [str(t.strftime("%Y-%m-%d %H:%M:%S")) for t in astropy_times],
-                         'times_jd'  : times_jd.tolist(),
+                         'times_bjd' : times_bjd.tolist(),
                          'times_hjd' : times_hjd.tolist(),
+                         'times_jd'  : times_jd.tolist(),
                          'phases'    : phases.tolist(),
                         })
     return results_dict
@@ -2855,6 +2955,7 @@ def obs_phase_night(
                     period      : int | float,
                     observatory : str | dict,
                     nights      : str | datetime | Time | list[str | datetime | Time],
+                    bjd0        : int | float | None = None,
                     hjd0        : int | float | None = None,
                     jd0         : int | float | None = None,
                     min_alt     : int | float | u.Quantity = 30,
@@ -2877,22 +2978,26 @@ def obs_phase_night(
 
         nights : str | datetime | Time | list[str | datetime | Time]
             Night(s) of observation, identified by the date on which they
-            start ('YYYY-MM-DD'): each date refers to the night starting on
+            start ('YYYY-MM-DD'). Each date refers to the night starting on
             that date and ending the next day.
+
+        bjd0 : int | float | None, optional
+            Reference epoch (phase 0) as a Barycentric Julian Date (TDB). It
+            has the highest priority. At least one of 'bjd0', 'hjd0' and
+            'jd0' must be given. See Notes. Default is None.
 
         hjd0 : int | float | None, optional
             Reference epoch (phase 0) as a Heliocentric Julian Date (UTC).
-            Optional if 'jd0' is provided; if both are given, 'hjd0' is used.
-            Default is None.
+            Used if 'bjd0' is not given. See Notes. Default is None.
 
         jd0 : int | float | None, optional
-            Reference epoch (phase 0) as a Julian Date (UTC). Optional if
-            'hjd0' is provided. Default is None.
+            Reference epoch (phase 0) as a Julian Date (UTC). Used if neither
+            'bjd0' nor 'hjd0' is given. See Notes. Default is None.
 
         min_alt : int | float | u.Quantity, optional
             Minimum altitude for the target to be considered observable, in
-            [0, 90] deg. If int or float, it is read in degrees. Default is
-            30.
+            [0, 90] deg. An int or float is read in degrees.
+            Default is 30.
 
         show : bool, optional
             If True, display the figure with plt.show(). Default is True.
@@ -2908,11 +3013,14 @@ def obs_phase_night(
                 - 'period' : float
                     Period in days (input value).
 
+                - 'bjd0' : float
+                    Reference epoch as a Barycentric Julian Date (TDB).
+
                 - 'hjd0' : float
-                    Reference Heliocentric Julian Date (UTC).
+                    Reference epoch as a Heliocentric Julian Date (UTC).
 
                 - 'jd0' : float
-                    Reference Julian Date (UTC).
+                    Reference epoch as a Julian Date (UTC).
 
                 - 'observatory' : Observer
                     The observatory object (location and timezone).
@@ -2931,8 +3039,22 @@ def obs_phase_night(
 
                 - 'times' : list[list[str | float]]
                     UTC times [start, end] of the observable window of each
-                    night ('YYYY-MM-DD HH:MM:SS'; [NaN, NaN] if not
-                    observable).
+                    night ('YYYY-MM-DD HH:MM:SS'), or [NaN, NaN] if not
+                    observable.
+
+                - 'times_bjd' : list[list[float]]
+                    Times [start, end] of the observable window of each night
+                    as Barycentric Julian Dates (TDB), or [NaN, NaN] if not
+                    observable.
+
+                - 'times_hjd' : list[list[float]]
+                    Times [start, end] of the observable window of each night
+                    as Heliocentric Julian Dates (UTC), or [NaN, NaN] if not
+                    observable.
+
+                - 'times_jd' : list[list[float]]
+                    Times [start, end] of the observable window of each night
+                    as Julian Dates (UTC), or [NaN, NaN] if not observable.
 
                 - 'fig' : Figure
                     The matplotlib phase-coverage figure.
@@ -2952,40 +3074,43 @@ def obs_phase_night(
     Notes
     -----
         1. ACCEPTED COORDINATE FORMATS
-            - Coordinates are converted into an astropy SkyCoord object (ICRS
-              unless another frame is given).
+            - Coordinates are converted into an astropy SkyCoord object. Its
+              frame is ICRS unless another frame is given.
 
-            - Single string with RA and Dec, separated by whitespace:
+            - A single string gives RA and Dec separated by whitespace:
                 >>> "05:35:17.3 -05:23:28"
                 >>> "05h35m17.3s -05d23m28s"
                 >>> "05 35 17.3 -05 23 28"   (space-separated sexagesimal, as copied from SIMBAD)
                 >>> "83.82208 -5.39111"
 
-            - Tuple or list (RA, Dec) of strings, numbers or astropy
-              quantities; strings accept the same notations as above:
+            - A tuple or list (RA, Dec) contains strings, numbers or astropy
+              quantities. The strings accept the same notations as above:
                 >>> ("05:35:17.3", "-05:23:28")
                 >>> ("05h35m17.3s", "-05d23m28s")
                 >>> ("05 35 17.3", "-05 23 28")
                 >>> ("83.82208", "-5.39111")
-                >>> [83.82208, -5.39111]
                 >>> (5.5881389 * u.hourangle, -5.39111 * u.deg)
+                >>> ["05h35m17.3s", "-05d23m28s"]
+                >>> ["05 35 17.3", "-05 23 28"]
+                >>> [83.82208, -5.39111]
+                >>> [5.5881389 * u.hourangle, -5.39111 * u.deg]
 
-            - Dictionary with 'ra' (or 'right_ascension') and 'dec' (or
-              'declination') keys, and optional 'unit' and 'frame' keys;
-              values accept the same notations as tuples:
+            - A dictionary contains the keys 'ra' (or 'right_ascension') and
+              'dec' (or 'declination'), and optionally 'unit' and 'frame'.
+              Its values accept the same notations as tuples:
                 >>> {'ra': "05:35:17.3", 'dec': "-05:23:28"}
                 >>> {'ra': 83.82208, 'dec': -5.39111, 'unit': "deg", 'frame': "icrs"}
 
-            - SkyCoord object:
+            - A SkyCoord object is also accepted:
                 >>> SkyCoord(83.82208 * u.deg, -5.39111 * u.deg, frame="icrs")
 
-            - RA values containing ':' or 'h' are read in hours; plain
+            - RA values containing ':' or 'h' are read in hours. Plain
               numbers, decimal strings and 'd'-style strings are read in
-              degrees, unless explicit units are given. Dec is always read
-              in degrees.
+              degrees unless explicit units are given. Dec is always read in
+              degrees.
 
         2. ACCEPTED OBSERVATORY FORMATS
-            - Pre-defined codes (case-insensitive):
+            - Pre-defined codes are case-insensitive:
                 >>> "OT"       : Observatorio del Teide (Tenerife, Spain)
                 >>> "ORM"      : Observatorio del Roque de los Muchachos (La Palma, Spain)
                 >>> "CAHA"     : Calar Alto Observatory (Almería, Spain)
@@ -2995,7 +3120,8 @@ def obs_phase_night(
                 >>> "SAAO"     : South African Astronomical Observatory (Sutherland)
                 >>> "MAUNAKEA" : Maunakea Observatories (Hawai'i, USA)
 
-            - Custom dictionary ('name' is optional):
+            - A custom dictionary gives the observatory parameters, of which
+              only 'name' is optional:
                 >>> {
                      'name': "My Observatory",
                      'longitude': -16.50972222,     # deg, East positive
@@ -3006,28 +3132,29 @@ def obs_phase_night(
 
         3. OBSERVABLE WINDOW
             - Each night is sampled every 2 min (as in 'visibility')
-              between the evening and morning astronomical twilights
-              (Sun at -18 deg); the window is given by the times at
-              which the target crosses 'min_alt', interpolated linearly
-              between samples. This is the same definition of dark time
-              and observable window used by 'night_info', 'visibility',
-              'annual_visibility' and 'periodic_event'.
+              between the evening and morning astronomical twilights (Sun at
+              -18 deg). The window is given by the times at which the target
+              crosses 'min_alt', interpolated linearly between samples. The
+              functions 'night_info', 'visibility', 'annual_visibility' and
+              'periodic_event' use the same definitions of dark time and
+              observable window.
 
             - Where the Sun never reaches -18 deg (summer at high
               latitudes), a warning is issued and the night is reported as
               not observable. Where it stays below -18 deg during the whole
               day (polar night), the window covers ±12 h around midnight.
 
-            - Phases are computed as in 'obs_phase' (HJD if 'hjd0' is given,
-              JD otherwise).
+            - Phases are computed in BJD_TDB as in 'obs_phase', from the
+              reference epoch converted to BJD_TDB (priority 'bjd0', 'hjd0',
+              'jd0'). Any of the three epochs therefore gives the same phases.
 
         4. PLOT
-            - Upper panel: phase range covered on each night, with the UTC
-              start (green) and end (red) times of the window.
+            - The upper panel shows the phase range covered on each night,
+              with the UTC start (green) and end (red) times of the window.
 
-            - Lower panel: cumulative phase coverage of all the nights,
-              useful to check whether a campaign samples the whole orbit
-              (e.g. for SB2 disentangling or light-curve coverage).
+            - The lower panel shows the cumulative phase coverage of all the
+              nights, which indicates whether a campaign samples the whole
+              orbit (e.g. for SB2 disentangling or light-curve coverage).
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -3041,7 +3168,8 @@ def obs_phase_night(
 
 
     # ##### PANORAMA #####
-    from .support.obs.obs_support import _check_bool, _check_epochs, _check_min_alt, _check_period, _check_times, _coord, _draw_phase_range, _get_observer, _is_event, _mean_midnight, _phases, _reference_epochs, _solar_midnight
+    from .support.obs.obs_support import _bjd_tdb, _check_epochs, _check_min_alt, _check_period, _check_times, _coord, _draw_phase_range, _get_observer, _is_event, _mean_midnight, _phases, _reference_epochs, _solar_midnight
+    from .support.units.units_support import _check_bool
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -3055,7 +3183,7 @@ def obs_phase_night(
     #
     nights_obs = [str(t.strftime("%Y-%m-%d")) for t in _check_times(nights, "nights", "Observing nights")]  # Dates on which the nights start
     #
-    hjd0, jd0, hjd_flag = _check_epochs(hjd0, jd0)  # hjd_flag = True: the ephemeris is defined in HJD
+    bjd0, hjd0, jd0, epoch_scale = _check_epochs(bjd0, hjd0, jd0)  # Priority: BJD, HJD, JD
     #
     min_alt = _check_min_alt(min_alt)
     #
@@ -3066,6 +3194,7 @@ def obs_phase_night(
     results_dict = {
                     'coords'        : coords_obs,
                     'period'        : period,
+                    'bjd0'          : np.nan,
                     'hjd0'          : np.nan,
                     'jd0'           : np.nan,
                     'observatory'   : observatory_obs,
@@ -3073,14 +3202,17 @@ def obs_phase_night(
                     'phases'        : [],
                     'full_coverage' : [],
                     'times'         : [],
+                    'times_bjd'     : [],
+                    'times_hjd'     : [],
+                    'times_jd'      : [],
                     'fig'           : None,
                    }
 
 
     # ####################  COMPUTATION  ####################
     # ##########  REFERENCE EPOCH  ##########
-    location  = observatory_obs.location
-    hjd0, jd0 = _reference_epochs(hjd0, jd0, hjd_flag, coords_obs, location)
+    location        = observatory_obs.location
+    bjd0, hjd0, jd0 = _reference_epochs(bjd0, hjd0, jd0, epoch_scale, coords_obs, location)  # The same instant in the three time stamps
 
 
     # ##########  NIGHTS  ##########
@@ -3088,6 +3220,9 @@ def obs_phase_night(
     full_per_night       = []  # True if the window is longer than the period
     times_per_night      = []  # UTC start and end of each window, as strings (NaN if not observable)
     times_per_night_plot = []  # The same, as datetimes for the plot labels (None if not observable)
+    bjd_per_night        = []  # BJD_TDB of the start and end of each window (NaN if not observable)
+    hjd_per_night        = []  # HJD (UTC) of the start and end of each window (NaN if not observable)
+    jd_per_night         = []  # JD (UTC) of the start and end of each window (NaN if not observable)
     min_alt_deg          = float(min_alt.to(u.deg).value)
     step                 = 2.  # Minutes (same grid step as 'visibility')
 
@@ -3109,6 +3244,9 @@ def obs_phase_night(
             full_per_night.append(False)
             times_per_night_plot.append([None, None])
             times_per_night.append([np.nan, np.nan])
+            bjd_per_night.append([np.nan, np.nan])
+            hjd_per_night.append([np.nan, np.nan])
+            jd_per_night.append([np.nan, np.nan])
             continue
 
         n_grid    = max(int(np.ceil((night_end.jd - night_start.jd) * 1440. / step)) + 1, 2)  # Spacing <= 'step', both twilights included
@@ -3132,13 +3270,19 @@ def obs_phase_night(
                 jd_last  = grid_jd[i_last] + fraction * (grid_jd[i_last + 1] - grid_jd[i_last])
             window = Time([jd_first, jd_last], format="jd", scale="utc")  # Start and end of the observable window
 
-            min_phase, max_phase = (float(ph) for ph in _phases(window, coords_obs, location, period, hjd0, jd0, hjd_flag))  # Phases at both ends of the window
+            min_phase, max_phase = (float(ph) for ph in _phases(window, coords_obs, location, period, bjd0))  # Phases at both ends of the window
             times_min, times_max = window[0].to_datetime(), window[1].to_datetime()  # For the time labels of the plot
             full_coverage        = bool((jd_last - jd_first) >= period)  # Window longer than the period
+            window_bjd           = [float(t) for t in _bjd_tdb(window, coords_obs, location)]
+            window_hjd           = [float(t) for t in window.utc.jd + window.light_travel_time(coords_obs, "heliocentric", location=location).to_value(u.day)]
+            window_jd            = [float(t) for t in window.utc.jd]
         else:
             min_phase, max_phase = None, None
             times_min, times_max = None, None
             full_coverage        = False
+            window_bjd           = [np.nan, np.nan]
+            window_hjd           = [np.nan, np.nan]
+            window_jd            = [np.nan, np.nan]
 
         phases_per_night.append([min_phase, max_phase])
         full_per_night.append(full_coverage)
@@ -3147,6 +3291,9 @@ def obs_phase_night(
                                 times_min.strftime("%Y-%m-%d %H:%M:%S") if times_min is not None else np.nan,
                                 times_max.strftime("%Y-%m-%d %H:%M:%S") if times_max is not None else np.nan
                                ])
+        bjd_per_night.append(window_bjd)
+        hjd_per_night.append(window_hjd)
+        jd_per_night.append(window_jd)
 
 
     # ####################  PLOTTING  ####################
@@ -3243,11 +3390,15 @@ def obs_phase_night(
 
     # ####################  OUTPUT  ####################
     results_dict.update({
+                         'bjd0'          : bjd0,
                          'hjd0'          : hjd0,
                          'jd0'           : jd0,
                          'phases'        : phases_per_night,
                          'full_coverage' : full_per_night,
                          'times'         : times_per_night,
+                         'times_bjd'     : bjd_per_night,
+                         'times_hjd'     : hjd_per_night,
+                         'times_jd'      : jd_per_night,
                          'fig'           : fig,
                         })
     return results_dict
@@ -3279,8 +3430,8 @@ def telescope_pointing(
             Observatory parameters. See Notes.
 
         obstime : str | datetime | Time | None, optional
-            Observation time in UTC (e.g. '2026-06-10T22:30:00'). Default is
-            None (current time).
+            Observation time in UTC (e.g. '2026-06-10T22:30:00').
+            Default is None (current time).
 
         show : bool, optional
             If True, display the figure with plt.show(). Default is True.
@@ -3345,40 +3496,43 @@ def telescope_pointing(
     Notes
     -----
         1. ACCEPTED COORDINATE FORMATS
-            - Coordinates are converted into an astropy SkyCoord object (ICRS
-              unless another frame is given).
+            - Coordinates are converted into an astropy SkyCoord object. Its
+              frame is ICRS unless another frame is given.
 
-            - Single string with RA and Dec, separated by whitespace:
+            - A single string gives RA and Dec separated by whitespace:
                 >>> "05:35:17.3 -05:23:28"
                 >>> "05h35m17.3s -05d23m28s"
                 >>> "05 35 17.3 -05 23 28"   (space-separated sexagesimal, as copied from SIMBAD)
                 >>> "83.82208 -5.39111"
 
-            - Tuple or list (RA, Dec) of strings, numbers or astropy
-              quantities; strings accept the same notations as above:
+            - A tuple or list (RA, Dec) contains strings, numbers or astropy
+              quantities. The strings accept the same notations as above:
                 >>> ("05:35:17.3", "-05:23:28")
                 >>> ("05h35m17.3s", "-05d23m28s")
                 >>> ("05 35 17.3", "-05 23 28")
                 >>> ("83.82208", "-5.39111")
-                >>> [83.82208, -5.39111]
                 >>> (5.5881389 * u.hourangle, -5.39111 * u.deg)
+                >>> ["05h35m17.3s", "-05d23m28s"]
+                >>> ["05 35 17.3", "-05 23 28"]
+                >>> [83.82208, -5.39111]
+                >>> [5.5881389 * u.hourangle, -5.39111 * u.deg]
 
-            - Dictionary with 'ra' (or 'right_ascension') and 'dec' (or
-              'declination') keys, and optional 'unit' and 'frame' keys;
-              values accept the same notations as tuples:
+            - A dictionary contains the keys 'ra' (or 'right_ascension') and
+              'dec' (or 'declination'), and optionally 'unit' and 'frame'.
+              Its values accept the same notations as tuples:
                 >>> {'ra': "05:35:17.3", 'dec': "-05:23:28"}
                 >>> {'ra': 83.82208, 'dec': -5.39111, 'unit': "deg", 'frame': "icrs"}
 
-            - SkyCoord object:
+            - A SkyCoord object is also accepted:
                 >>> SkyCoord(83.82208 * u.deg, -5.39111 * u.deg, frame="icrs")
 
-            - RA values containing ':' or 'h' are read in hours; plain
+            - RA values containing ':' or 'h' are read in hours. Plain
               numbers, decimal strings and 'd'-style strings are read in
-              degrees, unless explicit units are given. Dec is always read
-              in degrees.
+              degrees unless explicit units are given. Dec is always read in
+              degrees.
 
         2. ACCEPTED OBSERVATORY FORMATS
-            - Pre-defined codes (case-insensitive):
+            - Pre-defined codes are case-insensitive:
                 >>> "OT"       : Observatorio del Teide (Tenerife, Spain)
                 >>> "ORM"      : Observatorio del Roque de los Muchachos (La Palma, Spain)
                 >>> "CAHA"     : Calar Alto Observatory (Almería, Spain)
@@ -3388,7 +3542,8 @@ def telescope_pointing(
                 >>> "SAAO"     : South African Astronomical Observatory (Sutherland)
                 >>> "MAUNAKEA" : Maunakea Observatories (Hawai'i, USA)
 
-            - Custom dictionary ('name' is optional):
+            - A custom dictionary gives the observatory parameters, of which
+              only 'name' is optional:
                 >>> {
                      'name': "My Observatory",
                      'longitude': -16.50972222,     # deg, East positive
@@ -3398,21 +3553,23 @@ def telescope_pointing(
                     }
 
         3. HOUR ANGLE
-            - HA = LST - RA, with the local apparent sidereal time and the
-              apparent right ascension of date (true equator and equinox,
-              TETE frame), so that precession and nutation since J2000 are
-              taken into account.
+            - The hour angle is HA = LST - RA, where LST is the local
+              apparent sidereal time and RA is the apparent right ascension
+              of date (true equator and equinox, TETE frame). Precession and
+              nutation since J2000 are therefore taken into account.
 
         4. PARALLACTIC ANGLE
             - Atmospheric differential refraction disperses the image along
-              the vertical. With a slit spectrograph, align the slit with the
-              parallactic angle at large airmass (≳ 1.3) to avoid
-              wavelength-dependent slit losses (Filippenko 1982). It is less
-              critical for fiber-fed spectrographs, but still affects the
-              blue end of the spectrum for small fibers.
+              the vertical. With a slit spectrograph, the slit should be
+              aligned with the parallactic angle at large airmass (≳ 1.3) to
+              avoid wavelength-dependent slit losses (Filippenko 1982).
+              Differential refraction is less critical for fiber-fed
+              spectrographs, but it still affects the blue end of the
+              spectrum for small fibers.
 
         5. AIRMASS
-            - Computed as sec(z), accurate to ~1% for z < 70 deg.
+            - The airmass is computed as sec(z), which is accurate to ~1% for
+              z < 70 deg.
 
     ----------
     References
@@ -3431,7 +3588,8 @@ def telescope_pointing(
 
 
     # ##### PANORAMA #####
-    from .support.obs.obs_support import _check_bool, _check_time, _coord, _get_observer
+    from .support.obs.obs_support import _check_time, _coord, _get_observer
+    from .support.units.units_support import _check_bool
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -3688,10 +3846,10 @@ def binaralt(
     -----
         1. INTERFACE
             - BinarAlt is an interactive, browser-based planning tool for the
-              preparation and execution of observing nights: target
-              visibility, ephemerides, lunar information, live observatory
-              weather, exposure scheduling, an interactive exposure timeline
-              and an observation-plan table and logbook.
+              preparation and execution of observing nights. It provides
+              target visibility, ephemerides, lunar information, live
+              observatory weather, exposure scheduling, an interactive
+              exposure timeline, and an observation-plan table and logbook.
 
             - Targets can be imported from and exported to CSV files with
               the columns 'Name', 'RA', 'Dec', 'Period (d)', 'HJD0', 'JD0',
@@ -3702,19 +3860,19 @@ def binaralt(
             - The user guide, BinarAlt_UserGuide.pdf, is distributed in the
               'READMEs/' folder of the repository. A copy is installed with
               the package next to the interface ('panorama/support/obs/'),
-              from where it is opened with the question-mark icon of the
-              interface.
+              and the question-mark icon of the interface opens this copy.
 
         3. SERVER
-            - The interface (binaralt.html) is served on 127.0.0.1, on a
-              free port chosen by the operating system, by a lightweight HTTP
-              server, and opened in the default web browser.
+            - A local HTTP server serves the interface (binaralt.html)
+              on 127.0.0.1, on a free port chosen by the operating system, and
+              opens it in the default web browser.
 
-            - The astronomical calculations run in the browser (Astronomy
-              Engine library, bundled in the page). The local server only
-              relays the live weather requests to the external observatory
-              services, which do not allow direct (cross-origin) requests
-              from the page. The weather panel needs internet access.
+            - The astronomical calculations run in the browser with the
+              Astronomy Engine library, which is bundled in the page. The
+              local server only relays the live weather requests to the
+              external observatory services, which do not allow direct
+              (cross-origin) requests from the page. The weather panel
+              requires internet access.
 
             - With block=False the server runs in a daemon thread and stops
               when the Python session ends.
@@ -3726,14 +3884,15 @@ def binaralt(
               notebook, but it opens in a separate browser tab, not inline.
 
             - The server listens on 127.0.0.1, so the interface is only
-              reachable from the same machine: it does not work from a
-              remote Jupyter server (JupyterHub, Colab, SSH) unless the port
-              is forwarded.
+              reachable from the same machine. Therefore, it does not work
+              from a remote Jupyter server (JupyterHub, Colab, SSH) unless
+              the port is forwarded.
 
-            - In a script run with 'python script.py', use block=True: with
-              block=False the server stops when the script ends.
+            - In a script run with 'python script.py', block=True is
+              required, because with block=False the server stops when the
+              script ends.
 
-            - Without internet access the astronomical calculations still
+            - Without internet access, the astronomical calculations still
               work (Astronomy Engine is bundled in the HTML), but the
               weather panel is not available and system fonts are used.
 
@@ -3754,7 +3913,8 @@ def binaralt(
 
 
     # ##### PANORAMA #####
-    from .support.obs.obs_support import _BinarAltRequestHandler, _check_bool, _WeatherService
+    from .support.obs.obs_support import _BinarAltRequestHandler, _WeatherService
+    from .support.units.units_support import _check_bool
 
 
     # ####################  INPUTS VALIDATION  ####################

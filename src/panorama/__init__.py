@@ -3,15 +3,15 @@ PANORAMA: Package for the ANalysis Of RApidly rotating MAssive stars.
 
 Every public function defined in the top-level submodules of the package is
 exposed directly at the package level (e.g. 'panorama.visibility' for
-'panorama.obs.visibility'). Run 'panorama.functions()' to list them, grouped
-by submodule.
+'panorama.obs.visibility'). The command 'panorama.functions()' lists these
+functions, grouped by submodule.
 
 Conventions shared by every function in this module:
     - Functions whose names start with an underscore are private and are not
-      exposed at the package level; the private helpers used to build the
+      exposed at the package level. The private helpers that build the
       namespace are defined in 'support/package/package_support.py'.
-    - Submodules are detected automatically: adding a new public module to
-      'src/panorama/' is enough to expose its functions.
+    - Submodules are detected automatically. Therefore, adding a new public
+      module to 'src/panorama/' is sufficient to expose its functions.
     - The startup message can be silenced with the environment variable
       PANORAMA_QUIET=1.
 """
@@ -25,10 +25,10 @@ from __future__ import annotations
 # ####################  MODULES & PACKAGES  ####################
 """
 - The package namespace (version, submodules and startup message) is built
-  when 'panorama' is imported, outside any function, so these imports are
-  needed at module level
+  outside any function when 'panorama' is imported. Therefore, these imports
+  are needed at module level
 - The private helpers that detect and expose the public functions are defined
-  in 'support/package/package_support.py', since no private function is
+  in 'support/package/package_support.py', because no private function is
   defined in the files of 'src/panorama/'
 """
 
@@ -44,9 +44,10 @@ from .support.package.package_support import _public_functions
 
 # ####################  PACKAGE METADATA  ####################
 """
-- The version is defined only once, in 'pyproject.toml', and read from the
-  installed package metadata; if PANORAMA is imported without being installed
-  (e.g. directly from 'src/'), a placeholder version is used instead
+- The version is defined only once, in 'pyproject.toml', and it is read from
+  the installed package metadata. If PANORAMA is imported without being
+  installed (e.g. directly from 'src/'), a placeholder version is used
+  instead
 """
 try:
     __version__ = version("panorama")
@@ -59,8 +60,9 @@ __license__ = "LicenseRef-MIT-Citation"  # MIT License with an additional citati
 
 # ####################  CONFIGURATION  ####################
 """
-- Submodules never imported automatically, environment variable that silences
-  the startup message, and package-level names that must not be overwritten
+- Submodules that are never imported automatically, the environment variable
+  that silences the startup message, and the package-level names that must
+  not be overwritten
 """
 _EXCLUDED_SUBMODULES = frozenset()
 _QUIET_ENV_VARIABLE  = "PANORAMA_QUIET"  # Set to "1" to silence the startup message
@@ -112,15 +114,19 @@ def functions(
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     import inspect
+
+
+    # ##### PANORAMA #####
+    from .support.units.units_support import _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
     if module is not None:
-        if not isinstance(module, str):
-            raise TypeError(f"Submodule name 'module' must be a string. Got {type(module).__name__}.")
-        elif module not in _functions_by_module:
+        module = _check_string(module, "module", "Submodule name")
+        if module not in _functions_by_module:
             raise ValueError(f"Submodule name 'module' must be one of {submodules}. Got '{module}'.")
 
 

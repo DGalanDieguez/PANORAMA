@@ -729,20 +729,20 @@
         </div>
         <!-- Sun-altitude thresholds (geometric altitude of the Sun's center)
              that define sunset/sunrise and the twilights; see nightWindow().
-             Sunset/sunrise default to -(0.833 + 0.0293 sqrt(h))°, with h the
+             Sunset/sunrise default to -(0.833 + 0.02933 sqrt(h))°, with h the
              elevation of the observatory in m (see sunHorizonAltitude()):
              the sea-level sunset (34' of refraction plus the 16' solar
              semidiameter) plus the dip of the visible horizon. They are
              recomputed when the observatory or its elevation changes, and
-             can be edited by hand. The value="-2.266" below is only the
+             can be edited by hand. The value="-2.267" below is only the
              initial content of the fields, that of the default observatory
              (OT, 2390 m): on loading, applyDefaultState() replaces it with
              the value computed for the selected observatory, and a restored
              session with its own saved values. -18° is astronomical
              twilight. -->
         <div class="row field">
-          <div><label for="inp-sunset-alt">Sunset altitude [°]</label><input type="number" id="inp-sunset-alt" step="any" value="-2.266"></div>
-          <div><label for="inp-sunrise-alt">Sunrise altitude [°]</label><input type="number" id="inp-sunrise-alt" step="any" value="-2.266"></div>
+          <div><label for="inp-sunset-alt">Sunset altitude [°]</label><input type="number" id="inp-sunset-alt" step="any" value="-2.267"></div>
+          <div><label for="inp-sunrise-alt">Sunrise altitude [°]</label><input type="number" id="inp-sunrise-alt" step="any" value="-2.267"></div>
         </div>
         <div class="row field">
           <div><label for="inp-twieve-alt">Evening twilight altitude [°]</label><input type="number" id="inp-twieve-alt" step="any" value="-18"></div>
@@ -2118,8 +2118,8 @@ function getObservatoryConfig() {
 // Altitude of the Sun's center (deg) at sunset and sunrise seen from an
 // elevation of `elevM` meters, the same definition as _sun_horizon() in
 // obs_support.py: -0.833° (sea-level sunset: 16' solar semidiameter plus
-// 34' of refraction) minus the dip of the visible horizon, 0.0293° sqrt(h)
-// (1.76' sqrt(h), with the standard terrestrial refraction). E.g. -2.268° at
+// 34' of refraction) minus the dip of the visible horizon, 0.02933° sqrt(h)
+// (1.76' sqrt(h), with the standard terrestrial refraction). E.g. -2.269° at
 // 2396 m (ORM): the Sun is seen to set ~7 min later than at sea level.
 // The dip is NOT applied to the twilights: they depend on how deep the Sun is
 // below the local horizontal plane (scattered light left in the sky), not on
@@ -2127,7 +2127,7 @@ function getObservatoryConfig() {
 // mountains around the site make the real sunset earlier.
 function sunHorizonAltitude(elevM) {
   const h = Number.isFinite(elevM) ? Math.max(elevM, 0) : 0;  // No dip below sea level
-  return -(0.8333 + 0.0293 * Math.sqrt(h));
+  return -(0.8333 + (1.76 / 60) * Math.sqrt(h));  // Dip: 1.76' = 0.02933° per sqrt(m)
 }
 // Sets the Sunset/Sunrise altitude fields from the elevation of the selected
 // observatory. Called on a fresh start and whenever the observatory or the

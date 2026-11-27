@@ -5,17 +5,17 @@ of (massive) stars.
 Conventions shared by every function in this module:
     - A spectrum is a pair (wave, flux) of 1D float NumPy arrays with the
       same length, or a spectrum file (ASCII or FITS) read with 'readspec'.
-    - Wavelengths are kept in the units of the input spectrum (usually Å)
-      and are never converted or corrected (e.g. for the barycentric
-      velocity; see 'panorama.obs.bary_corr'); plot axes are labeled in Å.
+    - Wavelengths keep the units of the input spectrum (usually Å). They are
+      never converted or corrected, e.g. for the barycentric velocity (see
+      'panorama.obs.bary_corr'). Plot axes are labeled in Å.
     - File arguments are paths (path + filename), given either as strings
       or as pathlib.Path objects. Output directories are never created.
-    - Spectra are written with 'writespec' (ASCII or FITS, chosen from the
-      extension of the output file), so every spectrum written by the module
-      can be read back with 'readspec'.
+    - Spectra are written with 'writespec' in ASCII or FITS format, which is
+      chosen from the extension of the output file. Every spectrum written by
+      the module can therefore be read back with 'readspec'.
     - All functions validate their inputs before computing.
-    - Interactive functions require an interactive Matplotlib backend (e.g.
-      QtAgg, TkAgg; '%matplotlib qt' in Jupyter).
+    - Interactive functions require an interactive Matplotlib backend, e.g.
+      QtAgg or TkAgg ('%matplotlib qt' in Jupyter).
 """
 
 from __future__ import annotations
@@ -35,17 +35,17 @@ def readspec(
     Parameters
     ----------
         file : str | Path
-            Path and filename of the spectrum file. The format is detected
-            from the extension (a final '.gz' is accepted).
+            Path and filename of the spectrum file. The format is detected from
+            the file extension, and a final '.gz' extension is accepted.
 
     -------
     Returns
     -------
         wave : np.ndarray[float]
-            Wavelength array (strictly increasing), in the units of the file.
+            Strictly increasing wavelength array, in the units of the file.
 
         flux : np.ndarray[float]
-            Flux array (same length as 'wave').
+            Flux array, with the same length as 'wave'.
 
     ------
     Raises
@@ -63,9 +63,10 @@ def readspec(
             If the file cannot be read.
 
         ValueError
-            If the extension of the file is not supported, or the file does
-            not contain a valid spectrum (no data, missing WCS keywords, arrays
-            of different lengths, non-finite or non-monotonic wavelengths...).
+            If the file extension is not supported or the file does not contain
+            a valid spectrum. Examples are a file without data or without WCS
+            keywords, arrays of different lengths, and non-finite or
+            non-monotonic wavelengths.
 
         RuntimeError
             If the file cannot be read for any other reason (e.g. a corrupt
@@ -75,52 +76,56 @@ def readspec(
     Notes
     -----
         1. ASCII FORMATS (.txt, .dat, .asc, .ascii)
-            - Two or more columns (wavelength, flux, optional extra columns).
-              Only the first two must be numeric; extra columns (e.g. quality
-              flags) may contain text and trigger a warning.
+            - The file contains two or more columns, namely the wavelength, the
+              flux and optional extra columns. Only the first two columns must
+              be numeric. Extra columns (e.g. quality flags) may contain text,
+              and their presence triggers a warning.
 
             - Lines starting with '#' and empty lines are ignored.
-              Non-numeric lines before the first data line (column names,
-              e.g. 'wavelength flux') are skipped with a warning.
+              Non-numeric lines before the first data line, such as column
+              names (e.g. 'wavelength flux'), are skipped with a warning.
 
-            - Separators can be whitespace, commas or semicolons.
+            - Columns can be separated by whitespace, commas or semicolons.
 
             - Every data line must have the same number of columns.
 
         2. FITS FORMATS (.fits, .fit, .fts)
-            - Binary table with wavelength and flux columns (commonly named
-              WAVE / WAVELENGTH / LAMBDA / LAM and FLUX / INTENSITY / FLX /
-              SPEC / FLAMBDA / COUNTS / CTS), searched across every extension.
-              Tables without recognizable columns are skipped.
+            - Every extension is first searched for a binary table with
+              wavelength and flux columns, commonly named WAVE / WAVELENGTH /
+              LAMBDA / LAM and FLUX / INTENSITY / FLX / SPEC / FLAMBDA / COUNTS
+              / CTS. Tables without recognizable columns are skipped.
 
-            - Otherwise, image with WCS keywords (CRVAL1, CDELT1 or CD1_1,
-              CRPIX1) in the PrimaryHDU or, if that one is empty, in the first
+            - If no such table is found, the spectrum is read from an image
+              with WCS keywords (CRVAL1, CDELT1 or CD1_1, and CRPIX1). This
+              image is the PrimaryHDU or, if the PrimaryHDU is empty, the first
               image extension with data. For multi-dimensional images (e.g.
-              flux + error, IRAF multispec) the first row is used; a missing
-              CRPIX1 means pixel 1 (FEROS / IRAF convention).
+              flux + error, IRAF multispec), the first row is used. A missing
+              CRPIX1 is interpreted as pixel 1, following the FEROS / IRAF
+              convention.
 
-            - Logarithmic scales: DC-FLAG = 1 (IRAF, log10), CTYPE1 ending in
-              '-LOG' (FITS standard; Greisen et al. 2006), or ln(lambda)
-              values in files with 'log' in their name (e.g. HERMES
-              '*_log_merged_cf.fits' spectra).
+            - Three logarithmic scales are supported: log10(lambda) values
+              flagged by DC-FLAG = 1 (IRAF), a CTYPE1 ending in '-LOG' (FITS
+              standard; Greisen et al. 2006), and ln(lambda) values in files
+              with 'log' in their name (e.g. HERMES '*_log_merged_cf.fits'
+              spectra).
 
         3. CHECKS
-            - Descending wavelength arrays are reversed. Non-finite fluxes
-              are kept, with a warning.
+            - Descending wavelength arrays are reversed. Non-finite fluxes are
+              kept, and a warning is issued.
 
         4. READERS
-            - The format is chosen by '_spectrum_file_format' and each one is
+            - The format is selected by '_spectrum_file_format'. Each format is
               read by a private function of 'support/spec/spec_support.py'
-              ('_read_ascii', '_read_fits'), which only returns the raw
-              arrays: the generic checks above are done here for every
-              format.
+              ('_read_ascii' or '_read_fits'), which returns only the raw
+              arrays. The generic checks above are then performed here for
+              every format.
 
-            - ValueError raised by a reader (invalid content) is propagated
-              unchanged; any other exception is chained to a RuntimeError
-              with the file name.
+            - A ValueError raised by a reader indicates invalid content and is
+              propagated unchanged. Any other exception is chained to a
+              RuntimeError that includes the file name.
 
             - Every file written by 'writespec' can be read back with this
-              function, since both use the same extensions.
+              function, because both functions use the same extensions.
 
     ----------
     References
@@ -198,31 +203,33 @@ def writespec(
               header      : str | None = None
     ) -> Path:
     """
-    Write a 1D spectrum to an ASCII or FITS file (format chosen from the extension of 'output_file') and return its path.
+    Write a 1D spectrum to an ASCII or FITS file, with the format chosen from the extension of 'output_file', and return its path.
 
     ----------
     Parameters
     ----------
         spec : tuple[np.ndarray[float], np.ndarray[float]] | list[np.ndarray[float]] | str | Path
-            Spectrum to write: a (wave, flux) tuple or [wave, flux] list of 1D
-            array-like objects with the same length, or the path to a
-            spectrum file readable by 'readspec' (format conversion).
+            Spectrum to write, given as a (wave, flux) tuple or a [wave, flux]
+            list of 1D array-like objects with the same length. The path to a
+            spectrum file readable by 'readspec' is also accepted; the file is
+            then converted to the format of 'output_file'.
 
         output_file : str | Path
-            Path and filename of the output spectrum file. The format is
-            chosen from its extension (case-insensitive): ASCII (.txt, .dat,
-            .asc, .ascii) or FITS (.fits, .fit, .fts); a final '.gz' writes it
-            gzip-compressed (e.g. 'HD886.fits.gz'). Its directory must exist.
+            Path and filename of the output spectrum file. The case-insensitive
+            extension selects the format: ASCII (.txt, .dat, .asc, .ascii) or
+            FITS (.fits, .fit, .fts). A final '.gz' extension produces a
+            gzip-compressed file (e.g. 'HD886.fits.gz'). The output directory
+            must exist.
 
         overwrite : bool, optional
             If True, an existing 'output_file' is replaced. Default is False.
 
         header : str | None, optional
-            Text stored with the spectrum, e.g. a description of how it was
-            processed: one '#' comment line per line of the text in ASCII
-            files (give it without the '#' prefix), or one COMMENT card per
-            line in FITS files (ASCII characters only). Default is None (no
-            extra lines).
+            Text stored with the spectrum, e.g. a description of its
+            processing. In ASCII files, each line of the text is written as a
+            '#' comment line and must be given without the '#' prefix. In FITS
+            files, each line is written as a COMMENT card, and only ASCII
+            characters are accepted. Default is None (no extra lines).
 
     -------
     Returns
@@ -237,10 +244,11 @@ def writespec(
             If any input has the wrong type.
 
         ValueError
-            If the spectrum is not valid (arrays not 1D, of different lengths,
-            empty, with non-finite or non-monotonic wavelengths), the
-            extension of 'output_file' is not supported, or 'header' contains
-            non-ASCII characters for a FITS file.
+            If the spectrum is not valid, if the extension of 'output_file' is
+            not supported, or if 'header' contains non-ASCII characters for a
+            FITS file. A spectrum is not valid if its arrays are not 1D, have
+            different lengths or are empty, or if its wavelengths are
+            non-finite or non-monotonic.
 
         IsADirectoryError
             If 'output_file' is an existing directory.
@@ -262,37 +270,41 @@ def writespec(
     Notes
     -----
         1. ASCII FORMAT (.txt, .dat, .asc, .ascii)
-            - Two tab-separated columns (wavelength, flux) after the '#'
-              header lines: the lines of 'header' (if given) and the column
-              names 'wave' and 'flux' (also tab-separated). Wavelengths are
-              written with '%.12g' and fluxes with '%.10g'; non-finite fluxes
-              are written as 'nan' / 'inf'.
+            - The file starts with '#' header lines, which hold the lines of
+              'header' (if given) and the tab-separated column names 'wave' and
+              'flux'. Two tab-separated columns with the wavelength and the
+              flux follow. Wavelengths are written with '%.12g' and fluxes with
+              '%.10g'. Non-finite fluxes are written as 'nan' or 'inf'.
 
         2. FITS FORMAT (.fits, .fit, .fts)
-            - Empty PrimaryHDU plus a binary table extension 'SPECTRUM' with
-              the float64 columns WAVE and FLUX. No units are written
-              (TUNITn), because wavelengths keep the units of the input.
+            - The file contains an empty PrimaryHDU and a binary table
+              extension 'SPECTRUM' with the float64 columns WAVE and FLUX. No
+              units (TUNITn) are written, because wavelengths keep the units of
+              the input.
 
             - The lines of 'header' (if given) are stored as COMMENT cards of
-              the 'SPECTRUM' extension; FITS headers only accept ASCII
-              characters.
+              the 'SPECTRUM' extension. These lines must contain only ASCII
+              characters, because FITS headers accept no other characters.
 
         3. SPECTRUM
             - Descending wavelength arrays are reversed, so that the file is
               readable by 'readspec'. Repeated or unsorted wavelengths are
-              rejected. Non-finite fluxes are kept, with a warning.
+              rejected. Non-finite fluxes are kept, and a warning is issued.
 
-            - The extensions are those of 'readspec' ('_ASCII_EXTENSIONS' and
-              '_FITS_EXTENSIONS', see 'support/spec/spec_support.py'), so
-              every written file can be read back with 'readspec'.
+            - The supported extensions are those of 'readspec'
+              ('_ASCII_EXTENSIONS' and '_FITS_EXTENSIONS' in
+              'support/spec/spec_support.py'). Therefore, every written file
+              can be read back with 'readspec'.
 
-            - Spectrum files raise the exceptions of 'readspec'.
+            - A spectrum file given as 'spec' raises the exceptions of
+              'readspec'.
 
         4. OTHER FUNCTIONS
             - 'rmvspec' and 'normspec' write their output spectra with this
-              function, replacing the existing file (they save repeatedly
-              from their interactive windows); 'normspec' stores the
-              description of the continuum fit in 'header'.
+              function and replace the existing file, because they save
+              repeatedly from their interactive windows. In addition,
+              'normspec' stores the description of the continuum fit in
+              'header'.
 
             - Example (FITS to gzip-compressed ASCII):
                 >>> writespec("HD886.fits", "HD886.txt.gz")
@@ -315,6 +327,7 @@ def writespec(
     # ##### PANORAMA #####
     from .support.spec.spec_support import _load_spectrum, _spectrum_file_format
     from .support.tex.tex_support import _check_output_file
+    from .support.units.units_support import _check_bool, _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -324,13 +337,11 @@ def writespec(
     output_file    = _check_output_file(output_file, allow_none=False)
     file_format, _ = _spectrum_file_format(output_file)  # 'ascii' or 'fits', from the extension
     #
-    if not isinstance(overwrite, bool):
-        raise TypeError(f"Overwrite flag 'overwrite' must be a boolean. Got {type(overwrite).__name__}.")
+    _check_bool(overwrite, "overwrite", "Overwrite flag")
     #
+    header = _check_string(header, "header", "Spectrum file header", allow_empty=True, allow_none=True)
     if header is not None:
-        if not isinstance(header, str):
-            raise TypeError(f"Spectrum file header 'header' must be a string or None. Got {type(header).__name__}.")
-        elif file_format == "fits" and not header.isascii():
+        if file_format == "fits" and not header.isascii():
             raise ValueError(f"Spectrum file header 'header' must contain only ASCII characters in a FITS file. Got '{header}'.")
 
 
@@ -422,15 +433,15 @@ def plotspec(
             of such items.
 
         wave_lim : tuple[float, float] | None, optional
-            Wavelength range (min, max) shown, in the units of the spectra.
-            The flux axis is scaled to the points inside it. Default is None
-            (automatic limits).
+            Displayed wavelength range (min, max), in the units of the spectra.
+            The flux axis is scaled to the points inside this range.
+            Default is None (automatic limits).
 
         show_lines : bool, optional
-            If True, the main diagnostic lines of O and B stars (see Notes)
-            inside the wavelength range of the spectra are drawn as vertical
-            dotted lines, labeled at the bottom of the axes. They can be
-            hidden / shown with the 'Lines (OB-type stars)' check button.
+            If True, draw the main diagnostic lines of O and B stars (see
+            Notes) within the wavelength range of the spectra as vertical
+            dotted lines with labels at the bottom of the axes. The
+            'Lines (OB-type stars)' check button hides or shows them.
             Default is True.
 
         show : bool, optional
@@ -440,8 +451,9 @@ def plotspec(
     Returns
     -------
         fig : Figure
-            The matplotlib.figure.Figure with the spectra and the check
-            buttons (not saved; see 'savefig_pkl').
+            Matplotlib figure (matplotlib.figure.Figure) with the spectra and
+            the check buttons. The figure is not saved, but it can be saved
+            with 'savefig_pkl'.
 
     ------
     Raises
@@ -459,41 +471,44 @@ def plotspec(
     Notes
     -----
         1. SPECTRA
-            - Spectrum files are labeled with their file name (without
-              extension) and (wave, flux) tuples as 'Spectrum N'. Duplicated
-              labels get a ' (k)' suffix.
+            - Each spectrum file is labeled with its file name without
+              extension, and each (wave, flux) tuple is labeled as
+              'Spectrum N', where N is its position in the list. Duplicated
+              labels receive a ' (k)' suffix, where k is a counter.
 
             - The wavelength axis is labeled in Å, the usual unit of the
-              spectra; the data are not converted.
+              spectra, but the data are not converted.
 
-            - With a non-interactive backend (e.g. Agg) 'plt.show' does
-              nothing and the check buttons do not respond; with the inline
-              backend of Jupyter the figure is shown in the notebook.
+            - With a non-interactive backend (e.g. Agg), 'plt.show' has no
+              effect, and the check buttons do not respond. With the inline
+              backend of Jupyter, the figure is displayed in the notebook.
 
-            - The check buttons keep working while the returned figure is
-              open: a reference to the widget is stored in the figure.
+            - The check buttons remain responsive while the returned figure is
+              open, because a reference to the widget is stored in the figure.
 
-            - Spectrum files raise the exceptions of 'readspec'.
+            - Spectrum files given in 'spec' raise the exceptions of
+              'readspec'.
 
         2. SPECTRAL LINES
             - 'support/spec/spec_OBlines.py' contains 40 diagnostic lines of O
-              and B stars: Balmer lines, He I, He II, and C, N, O, Mg and Si
-              lines used in spectral classification. Wavelengths are
-              rest-frame air wavelengths in Å.
+              and B stars, namely Balmer lines, He I and He II lines, and the
+              C, N, O, Mg and Si lines used in spectral classification. Their
+              wavelengths are rest-frame air wavelengths in Å.
 
-            - Each label is drawn in a blended transform: its x coordinate is
-              in wavelength units and its y coordinate in axes units, so it
-              follows its line when zooming / panning in wavelength and always
-              stays at the bottom of the axes when zooming in flux. Labels of
-              lines outside the visible range are clipped.
+            - Each label is drawn in a blended transform, with its x coordinate
+              in wavelength units and its y coordinate in axes units.
+              Therefore, each label follows its line when zooming / panning in
+              wavelength and always stays at the bottom of the axes when
+              zooming in flux. Labels of lines outside the visible range are
+              clipped.
 
-            - Colors: H I red, He I blue, He II purple; metals by element
-              (C brown, N orange, O cyan, Mg olive, Si green).
+            - The lines are colored by species, with H I in red, He I in blue
+              and He II in purple. The metal lines are colored by element, with
+              C in brown, N in orange, O in cyan, Mg in olive and Si in green.
 
-            - The lines are drawn at rest.
-
-            - Blends are labeled by their main component (e.g. 'He I+II 4026',
-              'C III 4650' for C III 4647-4651).
+            - The lines are drawn at their rest wavelengths. Blends are labeled
+              by their main component (e.g. 'He I+II 4026', 'C III 4650' for
+              C III 4647-4651).
 
     ----------
     References
@@ -517,6 +532,7 @@ def plotspec(
 
     # ##### PANORAMA #####
     from .support.spec.spec_support import _check_wave_lim, _draw_spectral_lines, _load_spectrum, _SpectrumToggle
+    from .support.units.units_support import _check_bool
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -532,11 +548,9 @@ def plotspec(
     #
     _check_wave_lim(wave_lim)  # None or a finite (min, max) pair with min < max
     #
-    if not isinstance(show_lines, bool):
-        raise TypeError(f"Spectral lines flag 'show_lines' must be a boolean. Got {type(show_lines).__name__}.")
+    _check_bool(show_lines, "show_lines", "Spectral lines flag")
     #
-    if not isinstance(show, bool):
-        raise TypeError(f"Display flag 'show' must be a boolean. Got {type(show).__name__}.")
+    _check_bool(show, "show", "Display flag")
 
 
     # ####################  PARAMETERS  ####################
@@ -645,31 +659,32 @@ def rmvspec(
             spectrum file readable by 'readspec'.
 
         output_file : str | Path | None, optional
-            File where the cleaned spectrum is written with 'writespec' (ASCII
-            or FITS, chosen from its extension; see 'writespec'), with 's' /
-            'S' and, if 'autosave', when the window is closed. Exported spans
-            are written next to it as '<stem>_rmvspans.txt' /
-            '<stem>_selectedspans.txt' and the figure as '<stem>.png' (with a
-            '<stem>.pkl' copy, see 'savefig_pkl'), where '<stem>' is
-            'output_file' without its extension (and '.gz'). Its directory
-            must exist. If None, nothing is written and the cleaned spectrum
-            is only returned. Default is None.
+            File where 'writespec' writes the cleaned spectrum, in ASCII or
+            FITS format chosen from its extension (see 'writespec'). The
+            spectrum is written when 's' or 'S' is pressed and, if 'autosave'
+            is True, when the window is closed. The exported spans are written
+            in the same directory as '<stem>_rmvspans.txt' and
+            '<stem>_selectedspans.txt', and the figure as '<stem>.png' with a
+            '<stem>.pkl' copy (see 'savefig_pkl'). Here, '<stem>' is
+            'output_file' without its extension and without '.gz'. The
+            directory must exist. If None, nothing is written, and the cleaned
+            spectrum is only returned. Default is None.
 
         wave_lim : tuple[float, float] | None, optional
             Wavelength range (min, max) to display and clean. Points outside
-            it are excluded from the tool and from the returned spectrum.
-            Default is None (whole spectrum).
+            this range are excluded from the interactive tool and from the
+            returned spectrum. Default is None (whole spectrum).
 
         autosave : bool, optional
-            If 'output_file' is given, write the cleaned spectrum when the
-            window is closed, unless it has not changed since the last save.
-            Default is True.
+            If True and 'output_file' is given, write the cleaned spectrum when
+            the window is closed, unless the spectrum has not changed since the
+            last save. Default is True.
 
         show_lines : bool, optional
-            If True, the main diagnostic lines of O and B stars ('_OB_LINES',
-            from 'spec_OBlines') inside the spectrum are drawn as vertical
-            dotted lines, labeled at the bottom of the axes. They can be
-            hidden / shown with 'l'. Default is True.
+            If True, draw the main diagnostic lines of O and B stars
+            ('_OB_LINES', from 'spec_OBlines') within the wavelength range of
+            the spectrum as vertical dotted lines with labels at the bottom of
+            the axes. The 'l' key hides or shows them. Default is True.
 
     -------
     Returns
@@ -687,9 +702,9 @@ def rmvspec(
             If any input has the wrong type.
 
         ValueError
-            If the spectrum or 'wave_lim' are not valid, fewer than two finite
-            points remain inside 'wave_lim', or the extension of
-            'output_file' is not supported by 'writespec'.
+            If the spectrum or 'wave_lim' is not valid, if fewer than two
+            finite points remain inside 'wave_lim', or if 'writespec' does not
+            support the extension of 'output_file'.
 
         IsADirectoryError
             If 'output_file' is an existing directory.
@@ -704,7 +719,7 @@ def rmvspec(
     Notes
     -----
         1. KEYBOARD SHORTCUTS (they take priority over Matplotlib's)
-            - r : remove all selected (red) spans.
+            - r : remove the points inside all selected (red) spans.
 
             - x : discard the last selected span.
 
@@ -712,56 +727,58 @@ def rmvspec(
 
             - a : restore all removed points.
 
-            - u / U : undo the last edit / redo.
+            - u / U : undo the last edit / redo the last undone edit.
 
             - g : toggle the grid.
 
-            - l : show / hide the O / B star lines (it replaces Matplotlib's
-              log-scale toggle in this window).
+            - l : show / hide the O / B star lines (this key replaces
+              Matplotlib's log-scale toggle in this window).
 
             - h : print the keyboard help.
 
-            - s / S : save the cleaned spectrum to 'output_file' / and a PNG
-              of the figure (plus its '.pkl' copy).
+            - s / S : save the cleaned spectrum to 'output_file' / save it
+              together with a PNG of the figure and its '.pkl' copy.
 
-            - d : export the removed spans (merged) to '<stem>_rmvspans.txt'.
+            - d : export the merged removed spans to '<stem>_rmvspans.txt'.
 
             - D : export the pending selected spans to
               '<stem>_selectedspans.txt'.
 
         2. MATPLOTLIB
-            - Matplotlib shortcuts not used by the tool still work: 'o'
-              (zoom), 'p' (pan), 'q' (close), arrows (back / forward)... The
-              zoom is kept after every removal. No global Matplotlib setting
-              is modified.
+            - The Matplotlib shortcuts that the tool does not use remain
+              active, e.g. 'o' (zoom), 'p' (pan), 'q' (close) and the arrow
+              keys (back / forward). The zoom is preserved after every removal.
+              No global Matplotlib setting is modified.
 
-            - An interactive backend is required (e.g. QtAgg, TkAgg; in
-              Jupyter, '%matplotlib qt'). With a non-interactive one (e.g.
-              Agg, the inline backend) a warning is issued, the figure is
-              closed without autosaving and the spectrum is returned
-              unmodified (within 'wave_lim').
+            - An interactive backend is required, e.g. QtAgg or TkAgg
+              ('%matplotlib qt' in Jupyter). With a non-interactive backend
+              (e.g. Agg or the inline backend), a warning is issued, and the
+              figure is closed without autosaving. The spectrum is then
+              returned unmodified, restricted to 'wave_lim'.
 
         3. INPUT SPECTRUM
-            - Non-finite points are discarded (with a warning) and the
-              spectrum is sorted by wavelength if needed.
+            - Non-finite points are discarded with a warning, and the spectrum
+              is sorted by wavelength if necessary.
+
+            - A spectrum file given as 'spec' raises the exceptions of
+              'readspec'.
 
         4. OUTPUT FILES
-            - The cleaned spectrum is written with 'writespec', replacing the
-              previous file, so it can be read back with 'readspec'.
+            - The cleaned spectrum is written with 'writespec' and replaces the
+              previous file. It can therefore be read back with 'readspec'.
 
-            - Errors while saving inside the window (e.g. permissions, or a
-              spectrum with repeated wavelengths, which 'writespec' rejects)
-              are printed, not raised.
+            - Errors that occur while saving from the window are printed
+              instead of raised. Examples are a missing write permission and a
+              spectrum with repeated wavelengths, which 'writespec' rejects.
 
         5. SPECTRAL LINES
-            - The lines are the same as in 'plotspec': rest-frame air
-              wavelengths in Å from 'spec_OBlines', colored by species. Their
-              labels always stay at the bottom of the axes when zooming.
+            - The lines are those of 'plotspec', with the rest-frame air
+              wavelengths in Å of 'spec_OBlines' and colors assigned by
+              species. Their labels always stay at the bottom of the axes when
+              zooming.
 
             - Spectra not corrected for the radial velocity of the star show
               their lines shifted by v_rad / c * λ from the marks.
-
-            - Spectrum files raise the exceptions of 'readspec'.
 
     ----------
     References
@@ -773,6 +790,7 @@ def rmvspec(
     # ##### PANORAMA #####
     from .support.spec.spec_support import _check_wave_lim, _InteractiveSpectrumCleaner, _load_spectrum, _prepare_spectrum, _spectrum_file_format
     from .support.tex.tex_support import _check_output_file
+    from .support.units.units_support import _check_bool
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -785,11 +803,9 @@ def rmvspec(
     #
     _check_wave_lim(wave_lim)
     #
-    if not isinstance(autosave, bool):
-        raise TypeError(f"Autosave flag 'autosave' must be a boolean. Got {type(autosave).__name__}.")
+    _check_bool(autosave, "autosave", "Autosave flag")
     #
-    if not isinstance(show_lines, bool):
-        raise TypeError(f"Spectral lines flag 'show_lines' must be a boolean. Got {type(show_lines).__name__}.")
+    _check_bool(show_lines, "show_lines", "Spectral lines flag")
 
 
     # ##########  SPECTRUM  ##########
@@ -837,22 +853,22 @@ def normspec(
             spectrum file readable by 'readspec'.
 
         output_file : str | Path | None, optional
-            File where the output spectrum (wavelength, output flux) is
-            written with 'writespec', in ASCII or FITS format (chosen from its
-            extension; see 'writespec'), with a header describing the fit.
-            Its directory must exist. In interactive mode it is written when
-            'w' is pressed; in non-interactive mode, automatically. If None,
-            nothing is written. Default is None.
+            File where 'writespec' writes the output spectrum (wavelength and
+            output flux) together with a header that describes the fit. The
+            format, ASCII or FITS, is chosen from the extension (see
+            'writespec'), and the directory must exist. The file is written
+            when 'w' is pressed in interactive mode and automatically in
+            non-interactive mode. If None, nothing is written. Default is None.
 
         wave_lim : tuple[float, float] | None, optional
-            Wavelength range (min, max) to normalize. Points outside it are
-            excluded from the fit and from the returned spectrum. Default is
-            None (whole spectrum).
+            Wavelength range (min, max) to normalize. Points outside this range
+            are excluded from the fit and from the returned spectrum.
+            Default is None (whole spectrum).
 
         function : str, optional
             Continuum function: 'spline3' (cubic spline), 'spline1' (linear
-            spline), 'legendre' or 'chebyshev' (polynomials). Default is
-            "spline3".
+            spline), 'legendre' or 'chebyshev' (polynomials).
+            Default is "spline3".
 
         order : int, optional
             Number of spline pieces, or number of polynomial terms (degree +
@@ -865,26 +881,27 @@ def normspec(
             (min, max) tuple. Default is "*".
 
         naverage : int, optional
-            Number of consecutive pixels combined into each sample point:
-            their average if positive, their median if negative. Non-zero.
-            Default is 1.
+            Number of consecutive pixels combined into each sample point: their
+            average is used if the value is positive, and their median if it is
+            negative. The value must be non-zero. Default is 1.
 
         low_reject : float, optional
             Rejection limit below the fit, in units of the rms of the
-            residuals. Zero disables it. Default is 2.
+            residuals. A value of zero disables this rejection. Default is 2.
 
         high_reject : float, optional
             Rejection limit above the fit, in units of the rms of the
-            residuals. Zero disables it. The defaults (2, 0) suit absorption
-            line spectra. Default is 0.
+            residuals. A value of zero disables this rejection. The default
+            values of 'low_reject' and 'high_reject' (2 and 0) are suited to
+            absorption-line spectra. Default is 0.
 
         niterate : int, optional
             Maximum number of rejection iterations (>= 1). Default is 10.
 
         grow : float, optional
-            Rejection growing radius, in sample points (pixels if naverage =
-            1): points within this distance of a rejected point are also
-            rejected. Only its integer part is used. Default is 1.
+            Growing radius of the rejection, in sample points (pixels if
+            naverage = 1). Points within this distance of a rejected point are
+            also rejected. Only the integer part is used. Default is 1.
 
         output_type : str, optional
             Output spectrum: 'ratio' (flux / continuum), 'difference'
@@ -892,16 +909,18 @@ def normspec(
             abbreviations are accepted (e.g. 'r', 'di'). Default is "ratio".
 
         replace : bool, optional
-            Replace the rejected and deleted pixels by the fit before
-            computing the 'ratio', 'difference' and 'data' outputs. Default is
-            False.
+            If True, replace the rejected and deleted pixels with the fit
+            before computing the 'ratio', 'difference' and 'data' outputs.
+            Default is False.
 
         markrej : bool, optional
-            Mark the rejected points in the interactive plot. Default is True.
+            If True, mark the rejected points in the interactive plot.
+            Default is True.
 
         interactive : bool, optional
-            Open the interactive window (True) or just fit, save and return
-            (False, useful for batch processing). Default is True.
+            If True, open the interactive window. If False, fit the continuum,
+            save and return the output spectrum without opening a window; this
+            mode is suited to batch processing. Default is True.
 
     -------
     Returns
@@ -910,9 +929,9 @@ def normspec(
             Wavelength array (within 'wave_lim', if given).
 
         result : np.ndarray[float] | None
-            Output spectrum ('output_type') of the last continuum fitted
-            (automatic or manual), or None if no continuum could be fitted in
-            interactive mode.
+            Output spectrum of type 'output_type', computed from the last
+            fitted continuum (automatic or manual). The value is None if no
+            continuum could be fitted in interactive mode.
 
     ------
     Raises
@@ -921,13 +940,13 @@ def normspec(
             If any input has the wrong type.
 
         ValueError
-            If any input has an invalid value (unknown 'function' or
-            'output_type', non-positive 'order', zero 'naverage', negative
-            rejection limits or 'grow', malformed 'sample', extension of
-            'output_file' not supported by 'writespec'...), fewer than two
-            points remain inside 'wave_lim', or, in non-interactive mode, the
-            continuum cannot be fitted or written (e.g. repeated
-            wavelengths).
+            If any input has an invalid value, e.g. an unknown 'function' or
+            'output_type', a non-positive 'order', a zero 'naverage', negative
+            rejection limits or 'grow', a malformed 'sample', or an extension
+            of 'output_file' not supported by 'writespec'. A ValueError is also
+            raised if fewer than two points remain inside 'wave_lim' or if, in
+            non-interactive mode, the continuum cannot be fitted or written
+            (e.g. because of repeated wavelengths).
 
         IsADirectoryError
             If 'output_file' is an existing directory.
@@ -946,29 +965,32 @@ def normspec(
     Notes
     -----
         1. AUTOMATIC FIT (IRAF 'continuum' / 'icfit')
-            - Sample points are taken from the wavelength ranges in 'sample',
+            - Sample points are built from the wavelength ranges in 'sample' by
               combining 'naverage' consecutive pixels into each point.
 
-            - The function is least-squares fitted to the sample points.
+            - The continuum function is fitted to the sample points by least
+              squares.
 
             - Points with residuals below -low_reject * rms or above
-              high_reject * rms are rejected, together with the points within
-              'grow' of them, and the function is refitted. This is repeated
-              up to 'niterate' times or until no new points are rejected.
-              Rejected points stay rejected.
+              high_reject * rms are rejected, where rms is the root mean square
+              of the residuals. The points within 'grow' sample points of them
+              are also rejected, and the function is refitted. This procedure
+              is repeated up to 'niterate' times or until no new points are
+              rejected. Rejected points remain rejected.
 
-            - The output spectrum is computed from the final continuum.
-              Ratios where the continuum is <= 0 are set to NaN.
+            - The output spectrum is computed from the final continuum. Ratios
+              at pixels where the continuum is <= 0 are set to NaN.
 
         2. INTERACTIVE CONTROLS: AUTOMATIC CONTINUUM
             - 'f': fit the continuum with the current parameters.
 
             - '+' / '-': increase / decrease the order.
 
-            - '1' / '3': linear / cubic spline; 'l' / 'c': Legendre /
-              Chebyshev polynomial.
+            - '1' / '3': select a linear / cubic spline.
 
-            - 's' + 's': mark a sample region (press 's' at both ends); the
+            - 'l' / 'c': select a Legendre / Chebyshev polynomial.
+
+            - 's' + 's': mark a sample region by pressing 's' at both ends. The
               first region marked replaces the whole-spectrum sample.
 
             - 't': reset the sample to the whole spectrum.
@@ -977,43 +999,50 @@ def normspec(
               cursor.
 
         3. INTERACTIVE CONTROLS: MANUAL CONTINUUM AND GENERAL
-            - Left-click: add a continuum point. Right-click on a point:
-              remove it. Enter: fit a cubic spline through the manual points.
+            - Left-click: add a manual continuum point.
 
-            - 'r': reset to the initial parameters; 'w': save the output
-              spectrum to 'output_file'; 'q': close; '?': print the controls.
+            - Right-click on a manual point: remove it.
+
+            - Enter: fit a cubic spline through the manual points.
+
+            - 'r': reset to the initial parameters.
+
+            - 'w': save the output spectrum to 'output_file'.
+
+            - 'q' / '?': close the window / print the controls.
 
             - Matplotlib's default keyboard shortcuts are disabled in this
-              figure (the toolbar buttons still work).
+              figure, whereas the toolbar buttons remain active.
 
-            - With a non-interactive backend (e.g. Agg, the inline backend) a
-              warning is issued and the result of the initial automatic fit is
-              returned (nothing is written); use 'interactive=False' for batch
-              processing. With the inline backend of Jupyter, the figure of
-              the automatic fit is shown in the notebook.
+            - With a non-interactive backend (e.g. Agg or the inline backend),
+              a warning is issued, and the result of the initial automatic fit
+              is returned without writing any file. With the inline backend of
+              Jupyter, the figure of this fit is displayed in the notebook.
+              Batch processing should therefore use 'interactive=False'.
 
-            - With an interactive backend the function returns when the window
+            - With an interactive backend, the function returns when the window
               is closed, also in Jupyter / IPython (e.g. '%matplotlib qt'),
-              where a plain 'plt.show' would return at once.
+              where a plain 'plt.show' call would return immediately.
 
         4. INPUT SPECTRUM
-            - Points with non-finite wavelengths are discarded (with a
-              warning) and the spectrum is sorted by wavelength if needed.
-              Non-finite fluxes are kept but never used as sample points.
+            - Points with non-finite wavelengths are discarded with a warning,
+              and the spectrum is sorted by wavelength if necessary. Non-finite
+              fluxes are kept, but they are never used as sample points.
+
+            - A spectrum file given as 'spec' raises the exceptions of
+              'readspec'.
 
         5. OUTPUT FILE
-            - The output spectrum is written with 'writespec', replacing the
-              previous file, so it can be read back with 'readspec'. The fit
-              is described in '#' lines before the 'wave' / 'flux' column
+            - The output spectrum is written with 'writespec' and replaces the
+              previous file. It can therefore be read back with 'readspec'. The
+              fit is described in '#' lines before the 'wave' / 'flux' column
               names (ASCII) or in COMMENT cards (FITS).
 
             - The status line and the header of 'output_file' always describe
-              the continuum shown, even if a later fit failed.
+              the continuum shown, even if a later fit fails.
 
             - Non-finite output fluxes (e.g. ratios where the continuum is
               <= 0) are written as they are, with a warning from 'writespec'.
-
-            - Spectrum files raise the exceptions of 'readspec'.
 
     ----------
     References
@@ -1028,6 +1057,7 @@ def normspec(
     # ##### PANORAMA #####
     from .support.spec.spec_support import _check_fit_parameters, _check_wave_lim, _ContinuumFit, _InteractiveNormalization, _load_spectrum, _prepare_spectrum, _spectrum_file_format
     from .support.tex.tex_support import _check_output_file
+    from .support.units.units_support import _check_bool
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -1042,14 +1072,11 @@ def normspec(
     #
     params = _check_fit_parameters(function, order, sample, naverage, low_reject, high_reject, niterate, grow, output_type)  # From 'function' to 'output_type', in this order
     #
-    if not isinstance(replace, bool):
-        raise TypeError(f"Replace flag 'replace' must be a boolean. Got {type(replace).__name__}.")
+    _check_bool(replace, "replace", "Replace flag")
     #
-    if not isinstance(markrej, bool):
-        raise TypeError(f"Mark rejected points flag 'markrej' must be a boolean. Got {type(markrej).__name__}.")
+    _check_bool(markrej, "markrej", "Mark rejected points flag")
     #
-    if not isinstance(interactive, bool):
-        raise TypeError(f"Interactive mode flag 'interactive' must be a boolean. Got {type(interactive).__name__}.")
+    _check_bool(interactive, "interactive", "Interactive mode flag")
 
 
     # ##########  SPECTRUM  ##########

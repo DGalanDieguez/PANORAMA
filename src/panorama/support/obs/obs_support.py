@@ -1,12 +1,11 @@
 """
-Internal helpers of the 'obs' module: coordinate and observatory parsing,
-validation of the arguments shared by the public functions, astroplan event
-checks and formatting, night, epoch and phase computations, drawing of phase
-ranges, FITS header utilities, and the local server of the BinarAlt
-interface.
+Internal helpers of the 'obs' module. They parse coordinates and
+observatories, validate the arguments shared by the public functions, check
+and format astroplan events, compute nights, epochs and phases, draw phase
+ranges, read FITS headers and run the local server of the BinarAlt interface.
 
 Conventions shared by every function in this module:
-    - Functions and classes are private (leading underscore); they are used
+    - Functions and classes are private (leading underscore). They are used
       by the public functions of 'panorama.obs' and are not exposed at the
       package level.
     - Coordinates are returned as astropy SkyCoord objects and observatories
@@ -16,11 +15,16 @@ Conventions shared by every function in this module:
       ('YYYY-MM-DD').
     - Validation helpers receive the name of the argument of the calling
       function ('name'), so that their error messages refer to that argument
-      and the same argument gives the same message in every function
-      ('_check_bool' is also reused by 'panorama.prismas').
-    - All functions and class constructors validate their inputs before
-      computing; nested functions and the HTTP callbacks of the BinarAlt
-      server do not raise (they report errors in the JSON response).
+      and the same argument gives the same message in every function.
+    - Scalar arguments are validated with the shared helpers '_check_real',
+      '_check_integer' and '_check_bool' ('support/units/units_support.py').
+      Paths and files are validated with '_check_path', '_check_input_file'
+      and '_check_output_file' ('support/tex/tex_support.py'). These checks
+      are never rewritten inline.
+    - All functions and class constructors validate their inputs before any
+      computation. Nested functions and the HTTP callbacks of the BinarAlt
+      server do not raise exceptions. Instead, they report errors in the JSON
+      response.
 """
 
 from __future__ import annotations
@@ -32,8 +36,9 @@ from __future__ import annotations
 # ####################  MODULES & PACKAGES  ####################
 """
 - http.server is imported at module level because '_BinarAltRequestHandler'
-  inherits from http.server.SimpleHTTPRequestHandler, which must exist when the
-  class is defined (it cannot be imported inside a function)
+  inherits from http.server.SimpleHTTPRequestHandler. This base class must
+  exist when the subclass is defined, so it cannot be imported inside a
+  function
 """
 import http.server
 
@@ -106,16 +111,17 @@ _OBSERVATORIES = {
 
 # ####################  INSTRUMENTS  ####################
 """
-- Instruments supported by 'panorama.obs.fits_catalog': file pattern of the
-  reduced spectra, observatory code, UTC hour at which the observing night
-  rolls over to the next calendar day, and FITS keywords of each catalog column
-  (aliases tried in order, the first match wins)
+- Instruments supported by 'panorama.obs.fits_catalog'. Each entry gives the
+  file pattern of the reduced spectra, the observatory code, the UTC hour at
+  which the observing night rolls over to the next calendar day and the FITS
+  keywords of each catalog column. The aliases of each column are tried in
+  order, and the first match is used
 """
 _INSTRUMENTS = {
                 'HERMES' : {
                             'pattern'          : "*_HRF_OBJ_ext_CosmicsRemoved_log_merged_cf.fit*",
                             'observatory'      : "ORM",  # Mercator telescope site
-                            'night_split_hour' : 9,
+                            'night_split_hour' : 10,
                             'header_keywords'  : {
                                                   'telescope'  : ["TELESCOP"],
                                                   'instrument' : ["INSTRUME"],
@@ -160,7 +166,7 @@ def _coord(
     Returns
     -------
         coords : SkyCoord
-            The parsed coordinates (a SkyCoord input is returned unchanged).
+            The parsed coordinates. A SkyCoord input is returned unchanged.
 
     ------
     Raises
@@ -177,35 +183,39 @@ def _coord(
     Notes
     -----
         1. ACCEPTED FORMATS
-            - Single string with RA and Dec, separated by whitespace:
+            - A single string gives RA and Dec separated by whitespace:
                 >>> "05:35:17.3 -05:23:28"
                 >>> "05h35m17.3s -05d23m28s"
                 >>> "05 35 17.3 -05 23 28"   (space-separated sexagesimal, as copied from SIMBAD)
                 >>> "83.82208 -5.39111"
 
-            - Tuple or list (RA, Dec) of strings, numbers or astropy
-              quantities; strings accept the same notations as above:
+            - A tuple or list (RA, Dec) contains strings, numbers or astropy
+              quantities. The strings accept the same notations as above:
                 >>> ("05:35:17.3", "-05:23:28")
                 >>> ("05h35m17.3s", "-05d23m28s")
                 >>> ("05 35 17.3", "-05 23 28")
                 >>> ("83.82208", "-5.39111")
-                >>> [83.82208, -5.39111]
                 >>> (5.5881389 * u.hourangle, -5.39111 * u.deg)
+                >>> ["05h35m17.3s", "-05d23m28s"]
+                >>> ["05 35 17.3", "-05 23 28"]
+                >>> [83.82208, -5.39111]
+                >>> [5.5881389 * u.hourangle, -5.39111 * u.deg]
 
-            - Dictionary with 'ra' (or 'right_ascension') and 'dec' (or
-              'declination') keys (case-insensitive), and optional 'unit'
-              (overrides the unit inference) and 'frame' (default 'icrs')
-              keys; values accept the same notations as tuples:
+            - A dictionary contains the case-insensitive keys 'ra' (or
+              'right_ascension') and 'dec' (or 'declination'). The optional
+              key 'unit' overrides the unit inference, and the optional key
+              'frame' defaults to 'icrs'. The values accept the same
+              notations as tuples:
                 >>> {'ra': "05 35 17.3", 'dec': "-05 23 28"}
                 >>> {'ra': 83.82208, 'dec': -5.39111, 'unit': "deg", 'frame': "icrs"}
 
-            - SkyCoord object (returned unchanged).
+            - A SkyCoord object is returned unchanged.
 
         2. UNIT INFERENCE
-            - The units of RA and Dec are inferred independently: RA is read
+            - The units of RA and Dec are inferred independently. RA is read
               in hours (hourangle) if it contains ':' or 'h', and in degrees
-              otherwise (also for 'd'-style strings such as '83d49m19s');
-              Dec is always read in degrees.
+              otherwise, including 'd'-style strings such as '83d49m19s'. Dec
+              is always read in degrees.
 
             - Plain numbers and decimal strings are therefore read as
               degrees. Mixed inputs such as ("83.82208", "-05:23:28") are
@@ -217,17 +227,19 @@ def _coord(
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     from astropy.coordinates import SkyCoord
     import astropy.units as u
     import re
 
 
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_string
+
+
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(name, str):
-        raise TypeError(f"Error-message text 'name' must be a string. Got {type(name).__name__}.")
-    elif not name.strip():
-        raise ValueError(f"Error-message text 'name' must be a non-empty string. Got '{name}'.")
+    name = _check_string(name, "name", "Error-message text")
     #
     if not isinstance(coord_input, (str, tuple, list, dict, SkyCoord)):
         raise TypeError(f"Coordinates '{name}' must be a string, a (RA, Dec) tuple or list, a dictionary or an astropy SkyCoord. Got {type(coord_input).__name__}.")
@@ -254,8 +266,9 @@ def _coord(
         Returns
         -------
             unit : UnitBase
-                u.hourangle for ':' or 'h' strings, u.deg otherwise (also for
-                explicit 'd' strings such as '83d49m19s').
+                The unit u.hourangle for strings with ':' or 'h', and u.deg
+                otherwise, including explicit 'd' strings such as
+                '83d49m19s'.
         """
         ra_str = str(ra_val).strip().lower()  # Works for strings, numbers and quantities
         if "d" in ra_str:  # Explicit degrees (e.g. '83d49m19s')
@@ -280,8 +293,9 @@ def _coord(
         Returns
         -------
             value : object
-                Normalized string, or the input unchanged if it is not a
-                string made of 2 or 3 numeric space-separated components.
+                The normalized string. The input is returned unchanged if it
+                is not a string made of 2 or 3 numeric, space-separated
+                components.
         """
         if isinstance(value, str):
             parts = value.strip().split()  # E.g. '05 35 17.3' -> ['05', '35', '17.3']
@@ -297,7 +311,7 @@ def _coord(
                unit  : object | None = None
         ) -> SkyCoord:
         """
-        Create the SkyCoord object, raising a ValueError with context if it fails.
+        Create the SkyCoord object and raise a ValueError with context if the parsing fails.
 
         ----------
         Parameters
@@ -312,8 +326,9 @@ def _coord(
                 Coordinate frame. Default is "icrs".
 
             unit : object | None, optional
-                Explicit units passed to SkyCoord; None infers them (RA with
-                '_ra_unit', Dec in degrees). Default is None.
+                Explicit units passed to SkyCoord. If None, the units are
+                inferred, with RA from '_ra_unit' and Dec in degrees.
+                Default is None.
 
         -------
         Returns
@@ -325,8 +340,8 @@ def _coord(
         Raises
         ------
             ValueError
-                If SkyCoord cannot parse the coordinates (the original error
-                is chained).
+                If SkyCoord cannot parse the coordinates. The original error
+                is chained.
         """
         ra, dec = _normalize(ra), _normalize(dec)  # 'hh mm ss' -> 'hh:mm:ss'
         try:
@@ -432,8 +447,8 @@ def _get_observer(
                 >>> "MAUNAKEA" : Maunakea Observatories (Hawai'i, USA)
 
         2. CUSTOM DICTIONARY
-            - Required keys 'longitude', 'latitude', 'elevation' and
-              'timezone'; 'name' is optional:
+            - The keys 'longitude', 'latitude', 'elevation' and 'timezone'
+              are required, and 'name' is optional:
                 >>> {
                      'name': "My Observatory",
                      'longitude': -16.50972222,     # deg, East positive, in [-180, 180]
@@ -445,17 +460,20 @@ def _get_observer(
             - The input dictionary is not modified.
 
         3. REFRACTION
-            - The atmospheric pressure is set to 0, so altitudes are
-              geometric (no refraction). Refraction raises objects by
-              ~1.7 arcmin at 30 deg and ~35 arcmin at the horizon, which is
-              negligible for planning.
+            - The atmospheric pressure is set to 0, so the altitudes are
+              geometric and do not include refraction. Refraction raises
+              objects by ~1.7 arcmin at 30 deg and by ~35 arcmin at the
+              horizon, which is negligible for planning.
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     from astroplan import Observer
     import astropy.units as u
-    import numbers
-    import numpy as np
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_real, _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -478,10 +496,7 @@ def _get_observer(
         #
         for key in ('longitude', 'latitude', 'elevation'):
             value = obs_data[key]
-            if not isinstance(value, numbers.Real) or isinstance(value, bool):
-                raise TypeError(f"Observatory {key} 'observatory['{key}']' must be a real number. Got {type(value).__name__}.")
-            elif not np.isfinite(value):
-                raise ValueError(f"Observatory {key} 'observatory['{key}']' must be finite. Got {value}.")
+            _check_real(value, f"observatory['{key}']", f"Observatory {key}")
         #
         if not -180. <= obs_data['longitude'] <= 180.:
             raise ValueError(f"Observatory longitude 'observatory['longitude']' must lie in [-180, 180] deg (East positive). Got {obs_data['longitude']}.")
@@ -490,13 +505,12 @@ def _get_observer(
         elif obs_data['elevation'] < 0:
             raise ValueError(f"Observatory elevation 'observatory['elevation']' must be non-negative (in m). Got {obs_data['elevation']}.")
         #
-        if not isinstance(obs_data['timezone'], str):
-            raise TypeError(f"Observatory timezone 'observatory['timezone']' must be an IANA timezone name (e.g. 'Atlantic/Canary'). Got {type(obs_data['timezone']).__name__}.")
+        _check_string(obs_data['timezone'], "observatory['timezone']", "Observatory timezone", " (IANA timezone name, e.g. 'Atlantic/Canary')")
         #
         if obs_data.get('name') is None:  # 'name' is optional
             obs_data['name'] = "Unknown Observatory"
-        elif not isinstance(obs_data['name'], str):
-            raise TypeError(f"Observatory name 'observatory['name']' must be a string. Got {type(obs_data['name']).__name__}.")
+        else:
+            _check_string(obs_data['name'], "observatory['name']", "Observatory name", allow_empty=True)
 
 
     # ##### OPTION 3: UNSUPPORTED TYPE #####
@@ -529,71 +543,6 @@ def _get_observer(
 # ========================================================================
 
 # ==============================
-def _check_bool(
-                value : object,
-                name  : str,
-                label : str
-    ) -> bool:
-    """
-    Validate a boolean flag argument.
-
-    ----------
-    Parameters
-    ----------
-        value : object
-            Argument to check.
-
-        name : str
-            Name of the argument in the error messages (e.g. 'show').
-
-        label : str
-            Role of the argument in the error messages (e.g. 'Display flag').
-
-    -------
-    Returns
-    -------
-        value : bool
-            The validated flag.
-
-    ------
-    Raises
-    ------
-        TypeError
-            If 'value' is not a boolean, or 'name' or 'label' are not
-            strings.
-
-        ValueError
-            If 'name' or 'label' are empty.
-
-    -----
-    Notes
-    -----
-        - Shared by the boolean flags of 'panorama.obs' and
-          'panorama.prismas' (and of the 'prismas' helpers), so that the same
-          argument gives the same error messages.
-    """
-
-    # ####################  INPUTS VALIDATION  ####################
-    # ##########  VALUES  ##########
-    for arg_name, arg_value in (("name", name), ("label", label)):
-        if not isinstance(arg_value, str):
-            raise TypeError(f"Error-message text '{arg_name}' must be a string. Got {type(arg_value).__name__}.")
-        elif not arg_value.strip():
-            raise ValueError(f"Error-message text '{arg_name}' must be a non-empty string. Got '{arg_value}'.")
-
-
-    # ####################  COMPUTATION  ####################
-    if not isinstance(value, bool):
-        raise TypeError(f"{label} '{name}' must be a boolean. Got {type(value).__name__}.")
-
-
-    # ####################  OUTPUT  ####################
-    return value
-
-
-
-
-# ==============================
 def _check_period(
                   period : object
     ) -> float:
@@ -624,7 +573,8 @@ def _check_period(
     -----
     Notes
     -----
-        - Shared by 'periodic_event', 'obs_phase' and 'obs_phase_night'.
+        - This helper is shared by 'periodic_event', 'obs_phase' and
+          'obs_phase_night'.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -640,15 +590,19 @@ def _check_period(
 
 # ==============================
 def _check_epochs(
+                  bjd0 : object,
                   hjd0 : object,
                   jd0  : object
-    ) -> tuple[float | None, float | None, bool]:
+    ) -> tuple[float | None, float | None, float | None, str]:
     """
-    Validate the reference epochs (phase 0) of a periodic object, given as HJD and / or JD.
+    Validate the reference epochs (phase 0) of a periodic object, given as BJD_TDB, HJD or JD, and select the one to use.
 
     ----------
     Parameters
     ----------
+        bjd0 : object
+            Reference epoch as a Barycentric Julian Date (TDB), or None.
+
         hjd0 : object
             Reference epoch as a Heliocentric Julian Date (UTC), or None.
 
@@ -658,10 +612,10 @@ def _check_epochs(
     -------
     Returns
     -------
-        epochs : tuple[float | None, float | None, bool]
-            Tuple (hjd0, jd0, hjd_flag): the validated epochs (Python floats
-            or None) and True if the ephemeris is defined in HJD ('hjd0'
-            given), False if it is defined in JD.
+        epochs : tuple[float | None, float | None, float | None, str]
+            Tuple (bjd0, hjd0, jd0, epoch_scale). The first three elements
+            are the validated epochs (Python floats or None), and the last
+            one is the time stamp of the epoch used: 'bjd', 'hjd' or 'jd'.
 
     ------
     Raises
@@ -670,14 +624,19 @@ def _check_epochs(
             If an epoch is neither a real number nor None.
 
         ValueError
-            If an epoch is not finite or not positive, or both are None.
+            If an epoch is not finite or not positive, or if all epochs are
+            None.
 
     -----
     Notes
     -----
-        - If both epochs are given, 'hjd0' is used and a warning is issued.
+        - The priority order is 'bjd0', 'hjd0' and 'jd0'. If more than one
+          epoch is given, the epoch with the highest priority is used and a
+          warning is issued. The other epochs are ignored and are not
+          compared with it.
 
-        - Shared by 'periodic_event', 'obs_phase' and 'obs_phase_night'.
+        - This helper is shared by 'periodic_event', 'obs_phase' and
+          'obs_phase_night'.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -691,20 +650,23 @@ def _check_epochs(
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
+    bjd0 = _check_real(bjd0, "bjd0", "Reference Barycentric Julian Date (TDB)", None, "positive", allow_none=True)
+    #
     hjd0 = _check_real(hjd0, "hjd0", "Reference Heliocentric Julian Date", None, "positive", allow_none=True)
     #
     jd0 = _check_real(jd0, "jd0", "Reference Julian Date", None, "positive", allow_none=True)
 
 
     # ####################  COMPUTATION  ####################
-    if hjd0 is None and jd0 is None:
-        raise ValueError("Either the reference Heliocentric Julian Date 'hjd0' or the reference Julian Date 'jd0' must be provided. Got None for both.")
-    elif hjd0 is not None and jd0 is not None:
-        warnings.warn("Both the reference Heliocentric Julian Date 'hjd0' and the reference Julian Date 'jd0' were given; 'hjd0' is used and 'jd0' is ignored.", stacklevel=3)
+    given = [name for name, epoch in (("bjd0", bjd0), ("hjd0", hjd0), ("jd0", jd0)) if epoch is not None]  # In order of priority
+    if not given:
+        raise ValueError("A reference epoch must be provided as a Barycentric Julian Date 'bjd0', a Heliocentric Julian Date 'hjd0' or a Julian Date 'jd0'. Got None for all of them.")
+    elif len(given) > 1:
+        warnings.warn(f"Several reference epochs were given ({', '.join(repr(g) for g in given)}); '{given[0]}' is used and the others are ignored (priority: 'bjd0', 'hjd0', 'jd0').", stacklevel=3)
 
 
     # ####################  OUTPUT  ####################
-    return hjd0, jd0, hjd0 is not None
+    return bjd0, hjd0, jd0, given[0][:-1]  # E.g. 'bjd0' -> 'bjd'
 
 
 
@@ -720,8 +682,8 @@ def _check_min_alt(
     Parameters
     ----------
         min_alt : object
-            Minimum altitude: a real number (read in degrees) or a scalar
-            astropy Quantity with angular units.
+            Minimum altitude, given as a real number in degrees or as a
+            scalar astropy Quantity with angular units.
 
     -------
     Returns
@@ -742,8 +704,8 @@ def _check_min_alt(
     -----
     Notes
     -----
-        - Shared by 'visibility', 'annual_visibility', 'periodic_event' and
-          'obs_phase_night'.
+        - This helper is shared by 'visibility', 'annual_visibility',
+          'periodic_event' and 'obs_phase_night'.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -786,14 +748,14 @@ def _check_night(
                  label : str
     ) -> str:
     """
-    Validate a single night (or date) and return it as a 'YYYY-MM-DD' string; None means the current UTC date.
+    Validate a single night (or date) and return it as a 'YYYY-MM-DD' string, with None meaning the current UTC date.
 
     ----------
     Parameters
     ----------
         night : object
-            Night identified by the date on which it starts: a string
-            ('YYYY-MM-DD'), a datetime, an astropy Time or None.
+            Night, identified by the date on which it starts. It is given
+            as a string ('YYYY-MM-DD'), a datetime, an astropy Time or None.
 
         name : str
             Name of the argument in the error messages (e.g. 'night').
@@ -822,21 +784,24 @@ def _check_night(
     -----
     Notes
     -----
-        - Shared by 'night_info', 'visibility' and 'annual_visibility'.
+        - This helper is shared by 'night_info', 'visibility' and
+          'annual_visibility'.
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     from astropy.time import Time
     from datetime import datetime
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
     for arg_name, arg_value in (("name", name), ("label", label)):
-        if not isinstance(arg_value, str):
-            raise TypeError(f"Error-message text '{arg_name}' must be a string. Got {type(arg_value).__name__}.")
-        elif not arg_value.strip():
-            raise ValueError(f"Error-message text '{arg_name}' must be a non-empty string. Got '{arg_value}'.")
+        _check_string(arg_value, arg_name, "Error-message text")
 
 
     # ####################  COMPUTATION  ####################
@@ -865,14 +830,14 @@ def _check_time(
                 label : str
     ) -> Time:
     """
-    Validate a single time (UTC) and return it as an astropy Time; None means now.
+    Validate a single time (UTC) and return it as an astropy Time, with None meaning the current time.
 
     ----------
     Parameters
     ----------
         time : object
-            Time in UTC: a string (e.g. 'YYYY-MM-DD HH:MM:SS'), a datetime,
-            an astropy Time or None.
+            Time in UTC, given as a string (e.g. 'YYYY-MM-DD HH:MM:SS'), a
+            datetime, an astropy Time or None.
 
         name : str
             Name of the argument in the error messages (e.g. 'obstime').
@@ -901,21 +866,23 @@ def _check_time(
     -----
     Notes
     -----
-        - Shared by 'periodic_event' and 'telescope_pointing'.
+        - This helper is shared by 'periodic_event' and 'telescope_pointing'.
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     from astropy.time import Time
     from datetime import datetime
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
     for arg_name, arg_value in (("name", name), ("label", label)):
-        if not isinstance(arg_value, str):
-            raise TypeError(f"Error-message text '{arg_name}' must be a string. Got {type(arg_value).__name__}.")
-        elif not arg_value.strip():
-            raise ValueError(f"Error-message text '{arg_name}' must be a non-empty string. Got '{arg_value}'.")
+        _check_string(arg_value, arg_name, "Error-message text")
 
 
     # ####################  COMPUTATION  ####################
@@ -950,8 +917,8 @@ def _check_times(
     Parameters
     ----------
         times : object
-            Time or times in UTC: a string, a datetime, an astropy Time
-            (scalar or array) or a list / tuple of them.
+            Time or times in UTC, given as a string, a datetime, a scalar or
+            array-valued astropy Time, or a list or tuple of these objects.
 
         name : str
             Name of the argument in the error messages (e.g. 'obstime').
@@ -982,21 +949,24 @@ def _check_times(
     -----
         - A single time is accepted and converted to a one-element list.
 
-        - Shared by 'bary_corr', 'obs_phase' and 'obs_phase_night'.
+        - This helper is shared by 'bary_corr', 'obs_phase' and
+          'obs_phase_night'.
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     from astropy.time import Time
     from datetime import datetime
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
     for arg_name, arg_value in (("name", name), ("label", label)):
-        if not isinstance(arg_value, str):
-            raise TypeError(f"Error-message text '{arg_name}' must be a string. Got {type(arg_value).__name__}.")
-        elif not arg_value.strip():
-            raise ValueError(f"Error-message text '{arg_name}' must be a non-empty string. Got '{arg_value}'.")
+        _check_string(arg_value, arg_name, "Error-message text")
 
 
     # ####################  COMPUTATION  ####################
@@ -1044,7 +1014,7 @@ def _check_per_observation(
     Parameters
     ----------
         value : object
-            A single real number (applied to every observation) or a list /
+            A single real number, applied to every observation, or a list or
             tuple with one real number per observation.
 
         n_values : int
@@ -1061,8 +1031,8 @@ def _check_per_observation(
             Unit shown in the type error (e.g. 'in s').
 
         constraint : str | None, optional
-            Constraint of every value: 'positive', 'non-negative' or None
-            (any finite value). Default is None.
+            Constraint on every value: 'positive', 'non-negative' or None,
+            which accepts any finite value. Default is None.
 
     -------
     Returns
@@ -1074,18 +1044,19 @@ def _check_per_observation(
     Raises
     ------
         TypeError
-            If 'value' is neither a real number nor a list / tuple of real
-            numbers, or 'n_values' is not an integer.
+            If 'value' is neither a real number nor a list or tuple of real
+            numbers, or if 'n_values' is not an integer.
 
         ValueError
-            If the list length differs from 'n_values', a value is not
-            finite or does not satisfy 'constraint', or 'n_values' is not
-            positive.
+            If the length of the list differs from 'n_values', if a value is
+            not finite or does not satisfy 'constraint', or if 'n_values' is
+            not positive.
 
     -----
     Notes
     -----
-        - Shared by the 'exptime' and 'rv' arguments of 'bary_corr'.
+        - This helper validates the 'exptime' and 'rv' arguments of
+          'bary_corr'.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -1095,15 +1066,12 @@ def _check_per_observation(
 
 
     # ##### PANORAMA #####
-    from ..units.units_support import _check_real
+    from ..units.units_support import _check_integer, _check_real
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(n_values, numbers.Integral) or isinstance(n_values, bool):
-        raise TypeError(f"Number of observations 'n_values' must be an integer. Got {type(n_values).__name__}.")
-    elif n_values <= 0:
-        raise ValueError(f"Number of observations 'n_values' must be positive. Got {n_values}.")
+    n_values = _check_integer(n_values, "n_values", "Number of observations", constraint="positive")
 
 
     # ####################  COMPUTATION  ####################
@@ -1133,7 +1101,7 @@ def _is_event(
               t : Time | None
     ) -> bool:
     """
-    Check whether an astroplan event time (rise, set, twilight...) actually occurs.
+    Check whether an astroplan event time (rise, set, twilight...) occurs.
 
     ----------
     Parameters
@@ -1145,9 +1113,9 @@ def _is_event(
     Returns
     -------
         is_event : bool
-            False if 't' is None, masked or not finite (the event does not
-            happen, e.g. no astronomical twilight in summer at high
-            latitudes), True otherwise.
+            False if 't' is None, masked or not finite, which means that the
+            event does not occur (e.g. there is no astronomical twilight in
+            summer at high latitudes). True otherwise.
 
     ------
     Raises
@@ -1210,7 +1178,7 @@ def _event_iso(
     -----
     Notes
     -----
-        - Used by 'panorama.obs.night_info'.
+        - This helper is used by 'panorama.obs.night_info'.
     """
 
     # ####################  INPUTS VALIDATION  ####################
@@ -1263,7 +1231,7 @@ def _event_minute(
     -----
     Notes
     -----
-        - Used by 'panorama.obs.visibility'.
+        - This helper is used by 'panorama.obs.visibility'.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -1321,8 +1289,8 @@ def _event_within(
     -----
     Notes
     -----
-        - Used by 'panorama.obs.night_info' (moonrise and moonset) and by
-          '_event_minute'.
+        - This helper is used by 'panorama.obs.night_info' (moonrise and
+          moonset) and by '_event_minute'.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -1369,7 +1337,8 @@ def _event_hours(
     Returns
     -------
         hours : float
-            t2 - t1 in hours, or NaN if any of the events does not occur.
+            The difference t2 - t1 in hours, or NaN if either event does not
+            occur.
 
     ------
     Raises
@@ -1380,7 +1349,7 @@ def _event_hours(
     -----
     Notes
     -----
-        - Used by 'panorama.obs.night_info'.
+        - This helper is used by 'panorama.obs.night_info'.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -1429,18 +1398,22 @@ def _format_hhmm(
     -----
     Notes
     -----
-        - Used by 'panorama.obs.visibility' for the table of night events.
+        - This helper is used by 'panorama.obs.visibility' for the table of
+          night events.
     """
 
     # ####################  MODULES & PACKAGES  ####################
-    import numbers
+    # ##### PYTHON #####
     import numpy as np
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_real
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(hours, numbers.Real) or isinstance(hours, bool):
-        raise TypeError(f"Duration 'hours' (in h) must be a real number. Got {type(hours).__name__}.")
+    hours = _check_real(hours, "hours", "Duration", "in h", allow_inf=True, allow_nan=True)  # Non-finite durations are printed as '--:--'
 
 
     # ####################  COMPUTATION  ####################
@@ -1468,7 +1441,8 @@ def _above(
     ----------
         y : np.ndarray[float]
             Quantity sampled on a regular grid along the last axis (e.g.
-            an altitude, in degrees). At least two grid points.
+            an altitude, in degrees). It must contain at least two grid
+            points.
 
         threshold : float
             Threshold, in the same units as 'y'.
@@ -1478,8 +1452,9 @@ def _above(
     -------
         limits : tuple[np.ndarray[float], np.ndarray[float]]
             Tuple (lo, hi) with the start and end of the part of each
-            interval [i, i + 1] with y >= threshold, as fractions of the
-            interval (0-1); lo >= hi if no part is above the threshold.
+            interval [i, i + 1] where y >= threshold, as fractions of the
+            interval (0-1). If no part of the interval is above the
+            threshold, lo >= hi.
 
     ------
     Raises
@@ -1494,21 +1469,22 @@ def _above(
     """
 
     # ####################  MODULES & PACKAGES  ####################
-    import numbers
+    # ##### PYTHON #####
     import numpy as np
+
+
+    # ##### PANORAMA #####
+    from ..spec.spec_support import _check_array
+    from ..units.units_support import _check_real
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(y, np.ndarray) or not np.issubdtype(y.dtype, np.number) or y.dtype == bool:
-        raise TypeError(f"Sampled quantity 'y' must be a real NumPy array. Got {type(y).__name__}.")
-    elif y.ndim == 0 or y.shape[-1] < 2:
+    _check_array(y, "y", "Sampled quantity", ndim=None)
+    if y.shape[-1] < 2:
         raise ValueError(f"Sampled quantity 'y' must have at least 2 grid points along its last axis. Got shape {y.shape}.")
     #
-    if not isinstance(threshold, numbers.Real) or isinstance(threshold, bool):
-        raise TypeError(f"Threshold 'threshold' must be a real number. Got {type(threshold).__name__}.")
-    elif not np.isfinite(threshold):
-        raise ValueError(f"Threshold 'threshold' must be finite. Got {threshold}.")
+    threshold = _check_real(threshold, "threshold", "Threshold")
 
 
     # ####################  COMPUTATION  ####################
@@ -1541,9 +1517,9 @@ def _observable(
             Altitude of the Sun along the grid, in degrees.
 
         target_alt : np.ndarray[float]
-            Altitude of the target along the grid, in degrees (same last
-            axis as 'sun_alt'; leading axes are broadcast, e.g. one row per
-            target).
+            Altitude of the target along the grid, in degrees. Its last axis
+            has the same length as that of 'sun_alt', and its leading axes
+            are broadcast (e.g. one row per target).
 
         min_alt_deg : float
             Minimum altitude of the target, in degrees, in [-90, 90].
@@ -1554,7 +1530,7 @@ def _observable(
         intervals : tuple[np.ndarray[float], np.ndarray[float], np.ndarray[float]]
             Tuple (lo, hi, length) with the start, end and length of the
             observable part of each interval, as fractions of the
-            interval (length is 0 where the target is not observable).
+            interval. The length is 0 where the target is not observable.
 
     ------
     Raises
@@ -1569,28 +1545,26 @@ def _observable(
     """
 
     # ####################  MODULES & PACKAGES  ####################
-    import numbers
+    # ##### PYTHON #####
     import numpy as np
+
+
+    # ##### PANORAMA #####
+    from ..spec.spec_support import _check_array
+    from ..units.units_support import _check_real
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(sun_alt, np.ndarray) or not np.issubdtype(sun_alt.dtype, np.number) or sun_alt.dtype == bool:
-        raise TypeError(f"Altitude of the Sun 'sun_alt' (in deg) must be a real NumPy array. Got {type(sun_alt).__name__}.")
-    elif sun_alt.ndim == 0 or sun_alt.shape[-1] < 2:
+    _check_array(sun_alt, "sun_alt", "Altitude of the Sun", ndim=None)
+    if sun_alt.shape[-1] < 2:
         raise ValueError(f"Altitude of the Sun 'sun_alt' must have at least 2 grid points. Got shape {sun_alt.shape}.")
     #
-    if not isinstance(target_alt, np.ndarray) or not np.issubdtype(target_alt.dtype, np.number) or target_alt.dtype == bool:
-        raise TypeError(f"Altitude of the target 'target_alt' (in deg) must be a real NumPy array. Got {type(target_alt).__name__}.")
-    elif target_alt.ndim == 0 or target_alt.shape[-1] != sun_alt.shape[-1]:
+    _check_array(target_alt, "target_alt", "Altitude of the target", ndim=None)
+    if target_alt.shape[-1] != sun_alt.shape[-1]:
         raise ValueError(f"Altitude of the target 'target_alt' must have the same number of grid points as 'sun_alt' ({sun_alt.shape[-1]}). Got shape {target_alt.shape}.")
     #
-    if not isinstance(min_alt_deg, numbers.Real) or isinstance(min_alt_deg, bool):
-        raise TypeError(f"Minimum altitude 'min_alt_deg' (in deg) must be a real number. Got {type(min_alt_deg).__name__}.")
-    elif not np.isfinite(min_alt_deg):
-        raise ValueError(f"Minimum altitude 'min_alt_deg' (in deg) must be finite. Got {min_alt_deg}.")
-    elif not -90. <= min_alt_deg <= 90.:
-        raise ValueError(f"Minimum altitude 'min_alt_deg' must lie in [-90, 90] deg. Got {min_alt_deg}.")
+    min_alt_deg = _check_real(min_alt_deg, "min_alt_deg", "Minimum altitude", "in deg", (-90., 90., "[]"))
 
 
     # ####################  COMPUTATION  ####################
@@ -1642,14 +1616,19 @@ def _mean_midnight(
     -----
     Notes
     -----
-        - See '_solar_midnight' for the true (apparent) solar midnight.
+        - '_solar_midnight' computes the true (apparent) solar midnight.
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     from astroplan import Observer
     from astropy.time import Time
     import astropy.units as u
     from datetime import datetime
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -1657,8 +1636,7 @@ def _mean_midnight(
     if not isinstance(observer, Observer):
         raise TypeError(f"Observatory 'observer' must be an astroplan Observer. Got {type(observer).__name__}.")
     #
-    if not isinstance(night, str):
-        raise TypeError(f"Night date 'night' must be a 'YYYY-MM-DD' string. Got {type(night).__name__}.")
+    night = _check_string(night, "night", "Night date", " in the 'YYYY-MM-DD' format")
     try:
         datetime.strptime(night.strip(), "%Y-%m-%d")
     except ValueError as e:
@@ -1670,7 +1648,7 @@ def _mean_midnight(
 
 
     # ####################  OUTPUT  ####################
-    return Time(night.strip(), scale="utc") + 1 * u.day - (lon_deg / 360.) * u.day  # 00:00 UTC of the next day minus longitude / 15 h
+    return Time(night.strip(), scale="utc") + 1 * u.day - (lon_deg / 360.) * u.day  # 00:00 UTC of the next day minus longitude / (15º/h)
 
 
 
@@ -1709,21 +1687,21 @@ def _solar_midnight(
     -----
     Notes
     -----
-        - The true solar midnight (hour angle of the Sun of 12 h) differs
-          from the mean local midnight by the equation of time (< 17 min).
-          It is computed from the apparent hour angle of the Sun at mean
-          midnight, while 'Observer.midnight' interpolates on a coarse grid
-          and can be off by ~2-3 min.
+        - The true solar midnight, when the hour angle of the Sun is 12 h,
+          differs from the mean local midnight by the equation of time
+          (< 17 min). This helper computes it from the apparent hour angle
+          of the Sun at mean midnight. In contrast, 'Observer.midnight'
+          interpolates on a coarse grid and can be off by ~2-3 min.
 
-        - The hour angle of the Sun grows by 1 h per hour of time: the
-          sidereal rate (1.00274) minus the apparent motion of the Sun in
-          right ascension (~0.00274, i.e. ~1 deg/day). The hour-angle
-          offset is therefore used directly as a time offset; the residual
-          error, due to the variation of the solar motion in right
-          ascension along the year, is below 0.01 s.
+        - The hour angle of the Sun grows by 1 h per hour of time, because
+          the sidereal rate (1.00274) is reduced by the apparent motion of
+          the Sun in right ascension (~0.00274, i.e. ~1 deg/day). The
+          hour-angle offset is therefore used directly as a time offset. The
+          residual error, caused by the variation of the solar motion in
+          right ascension along the year, is below 0.01 s.
 
-        - Shared by 'night_info', 'visibility', 'annual_visibility' and
-          'obs_phase_night'.
+        - This helper is shared by 'night_info', 'visibility',
+          'annual_visibility' and 'obs_phase_night'.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -1772,7 +1750,7 @@ def _sun_horizon(
     -------
         horizon : Quantity
             Geometric altitude of the Sun's center at sunset and sunrise, in
-            degrees: -(0.833 + 0.0293 sqrt(h)) deg, with h the elevation in
+            degrees: -(0.833 + 0.02933 sqrt(h)) deg, with h the elevation in
             meters (e.g. -2.27 deg at 2396 m, the ORM).
 
     ------
@@ -1785,46 +1763,47 @@ def _sun_horizon(
     Notes
     -----
         1. DEFINITION
-            - At sea level, sunset and sunrise happen with the Sun's center
-              at -0.833 deg: the upper limb touches the horizon (solar
-              semidiameter, 16') once the standard refraction at the horizon
-              (34') is taken into account.
+            - At sea level, sunset and sunrise occur when the center of the
+              Sun is at -0.833 deg. At this altitude, the upper limb touches
+              the horizon once the solar semidiameter (16') and the standard
+              refraction at the horizon (34') are taken into account.
 
             - From an elevation h above sea level, the visible (sea) horizon
               lies below the astronomical horizon by the dip of the horizon,
-              1.76' sqrt(h [m]) = 0.0293 deg sqrt(h [m]), which includes the
-              standard terrestrial refraction. The Sun is then seen to set
-              later and rise earlier: about 7 min at 2400 m in the Canary
-              Islands. Elevations below sea level are taken as 0 m (no dip).
+              1.76' sqrt(h [m]) = 0.02933 deg sqrt(h [m]), which includes the
+              standard terrestrial refraction. The Sun therefore sets later
+              and rises earlier than at sea level, e.g. by about 7 min at
+              2400 m in the Canary Islands. Elevations below sea level are
+              taken as 0 m, without dip.
 
-            - The same definition is used by BinarAlt (default 'Sunset /
-              Sunrise altitude', computed from the elevation of the selected
-              observatory), and agrees with the sunset and sunrise of the ING
-              STARALT tool to 1-2 min.
+            - BinarAlt uses the same definition for its default 'Sunset /
+              Sunrise altitude', which is computed from the elevation of the
+              selected observatory. The resulting times agree with the sunset
+              and sunrise of the ING STARALT tool to 1-2 min.
 
         2. SCOPE
-            - It applies only to sunset and sunrise, which mark when the
-              solar disk is visible above the observer's horizon, so they
-              depend on the line of sight from the observatory.
+            - The dip applies only to sunset and sunrise, which mark when the
+              solar disk is visible above the horizon of the observer and
+              therefore depend on the line of sight from the observatory.
 
-            - It does not apply to the civil, nautical and astronomical
-              twilights (-6, -12 and -18 deg): they measure how much
-              scattered sunlight is left in the sky above the observer, which
-              depends on how deep the Sun is below the local horizontal plane
-              (the geometric altitude of its center), not on the visible
-              horizon. An elevation of a few km is negligible against the
-              height of the scattering layers of the atmosphere, so the
-              twilights, and therefore the dark time, keep their standard
-              definition.
+            - The dip does not apply to the civil, nautical and astronomical
+              twilights (-6, -12 and -18 deg), which measure the scattered
+              sunlight that remains in the sky above the observer. This
+              quantity depends on the depth of the Sun below the local
+              horizontal plane, that is, on the geometric altitude of its
+              center, and not on the visible horizon. Because an elevation of
+              a few km is negligible compared with the height of the
+              scattering layers of the atmosphere, the twilights, and
+              therefore the dark time, keep their standard definition.
 
-            - It assumes an unobstructed horizon down to the sea (or a flat
-              plain), as at the ORM and the OT. Where mountains raise the
-              local horizon (e.g. CAHA, OHP), the real sunset can be earlier
-              and the real sunrise later than computed.
+            - The dip assumes an unobstructed horizon down to the sea or to a
+              flat plain, as at the ORM and the OT. Where mountains raise the
+              local horizon (e.g. CAHA, OHP), the actual sunset can be earlier
+              and the actual sunrise later than computed.
 
         3. USE
-            - Shared by 'night_info' and 'visibility', the functions that
-              compute sunset and sunrise.
+            - This helper is shared by 'night_info' and 'visibility', the
+              functions that compute sunset and sunrise.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -1841,7 +1820,7 @@ def _sun_horizon(
 
     # ####################  PARAMETERS  ####################
     sea_level_horizon = 0.8333  # Solar semidiameter (16') + horizontal refraction (34'), in deg
-    dip_coefficient   = 0.0293  # Dip of the horizon per sqrt(m), in deg (1.76')
+    dip_coefficient   = 1.76 / 60  # Dip of the horizon per sqrt(m), in deg (1.76' = 0.02933 deg)
 
 
     # ####################  COMPUTATION  ####################
@@ -1856,28 +1835,19 @@ def _sun_horizon(
 
 
 # ==============================
-def _reference_epochs(
-                      hjd0     : float | None,
-                      jd0      : float | None,
-                      hjd_flag : bool,
-                      coords   : SkyCoord,
-                      location : EarthLocation
-    ) -> tuple[float, float]:
+def _bjd_tdb(
+             times    : Time,
+             coords   : SkyCoord,
+             location : EarthLocation
+    ) -> np.ndarray[float]:
     """
-    Convert the reference epoch of a periodic object between HJD and JD (both in UTC).
+    Convert observation times (any scale, e.g. UTC) into Barycentric Julian Dates in TDB.
 
     ----------
     Parameters
     ----------
-        hjd0 : float | None
-            Reference epoch as a Heliocentric Julian Date (UTC), or None.
-
-        jd0 : float | None
-            Reference epoch as a Julian Date (UTC), or None.
-
-        hjd_flag : bool
-            True if the ephemeris is defined in HJD ('hjd0' is used), False
-            if it is defined in JD ('jd0' is used).
+        times : Time
+            Observation times at the observatory, scalar or array.
 
         coords : SkyCoord
             Coordinates of the object.
@@ -1888,8 +1858,8 @@ def _reference_epochs(
     -------
     Returns
     -------
-        epochs : tuple[float, float]
-            Tuple (hjd0, jd0) with the reference epoch in both time stamps.
+        bjd_tdb : np.ndarray[float]
+            BJD_TDB of each time, as a 1D array.
 
     ------
     Raises
@@ -1897,35 +1867,35 @@ def _reference_epochs(
         TypeError
             If any input has the wrong type.
 
-        ValueError
-            If the epoch selected by 'hjd_flag' is None.
-
     -----
     Notes
     -----
-        - The heliocentric light-travel time is evaluated at the given epoch
-          (for HJD -> JD the error is < 0.01 s).
+        - BJD_TDB = JD_TDB + light-travel time from the observatory to the
+          barycenter of the Solar System in the direction of the object
+          (Eastman et al. 2010). It is the time stamp in which a strictly
+          periodic phenomenon has a constant period. The barycenter moves
+          uniformly, whereas the Earth and the Sun do not, and TDB has no
+          leap seconds.
 
-        - Shared by 'periodic_event', 'obs_phase' and 'obs_phase_night'.
+        - This helper is shared by 'bary_corr', '_reference_epochs',
+          '_phases' and 'periodic_event'.
+
+    ----------
+    References
+    ----------
+        - Eastman, J., Siverd, R. & Gaudi, B. S. 2010, PASP, 122, 935.
     """
 
     # ####################  MODULES & PACKAGES  ####################
     from astropy.coordinates import EarthLocation, SkyCoord
     from astropy.time import Time
-    import astropy.units as u
-    import numbers
+    import numpy as np
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    for epoch_name, epoch in (("hjd0", hjd0), ("jd0", jd0)):
-        if epoch is not None and (not isinstance(epoch, numbers.Real) or isinstance(epoch, bool)):
-            raise TypeError(f"Reference epoch '{epoch_name}' must be a real number or None. Got {type(epoch).__name__}.")
-    #
-    if not isinstance(hjd_flag, bool):
-        raise TypeError(f"HJD flag 'hjd_flag' must be a boolean. Got {type(hjd_flag).__name__}.")
-    elif (hjd0 if hjd_flag else jd0) is None:
-        raise ValueError(f"Reference epoch '{'hjd0' if hjd_flag else 'jd0'}' selected by 'hjd_flag' must not be None.")
+    if not isinstance(times, Time):
+        raise TypeError(f"Observation times 'times' must be an astropy Time. Got {type(times).__name__}.")
     #
     if not isinstance(coords, SkyCoord):
         raise TypeError(f"Coordinates 'coords' must be an astropy SkyCoord. Got {type(coords).__name__}.")
@@ -1935,20 +1905,229 @@ def _reference_epochs(
 
 
     # ####################  COMPUTATION  ####################
-    # ##########  OPTION 1: HJD -> JD  ##########
-    if hjd_flag:
-        ltt_helio = Time(hjd0, format="jd", scale="utc").light_travel_time(coords, "heliocentric", location=location)  # Evaluated at the HJD (error < 0.01 s)
-        jd0       = hjd0 - ltt_helio.to_value(u.day)  # JD = HJD - light-travel time
-
-
-    # ##########  OPTION 2: JD -> HJD  ##########
-    else:
-        ltt_helio = Time(jd0, format="jd", scale="utc").light_travel_time(coords, "heliocentric", location=location)
-        hjd0      = jd0 + ltt_helio.to_value(u.day)  # HJD = JD + light-travel time
+    ltt_bary = times.light_travel_time(coords, "barycentric", location=location)  # Light-travel time to the barycenter
 
 
     # ####################  OUTPUT  ####################
-    return float(hjd0), float(jd0)
+    return np.atleast_1d((times.tdb + ltt_bary).jd).astype(float)
+
+
+
+
+# ==============================
+def _utc_from_bjd(
+                  bjd_tdb  : float | np.ndarray[float],
+                  coords   : SkyCoord,
+                  location : EarthLocation
+    ) -> Time:
+    """
+    Convert Barycentric Julian Dates (TDB) into the UTC times at which the light arrives at the observatory.
+
+    ----------
+    Parameters
+    ----------
+        bjd_tdb : float | np.ndarray[float]
+            Barycentric Julian Date(s) in TDB.
+
+        coords : SkyCoord
+            Coordinates of the object.
+
+        location : EarthLocation
+            Location of the observatory.
+
+    -------
+    Returns
+    -------
+        times : Time
+            The times at the observatory in the UTC scale, as a 1D Time.
+
+    ------
+    Raises
+    ------
+        TypeError
+            If any input has the wrong type.
+
+        ValueError
+            If a BJD is not finite or not positive.
+
+    -----
+    Notes
+    -----
+        - This function is the inverse of '_bjd_tdb'. Because the
+          light-travel time ltt depends on the unknown time at the
+          observatory, this time is found by fixed-point iteration,
+          JD_TDB = BJD_TDB - ltt(JD_TDB), starting from JD_TDB = BJD_TDB.
+          The light-travel time changes by less than 1 ms per minute, so two
+          iterations converge to < 1 ms.
+    """
+
+    # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
+    from astropy.coordinates import EarthLocation, SkyCoord
+    from astropy.time import Time
+    import astropy.units as u
+    import numpy as np
+
+
+    # ##### PANORAMA #####
+    from ..spec.spec_support import _check_array
+    from ..units.units_support import _check_real
+
+
+    # ####################  INPUTS VALIDATION  ####################
+    # ##########  VALUES  ##########
+    if isinstance(bjd_tdb, np.ndarray):  # Several dates (e.g. the events of 'periodic_event')
+        _check_array(bjd_tdb, "bjd_tdb", "Barycentric Julian Dates (TDB)")
+        if not np.all(np.isfinite(bjd_tdb)) or np.any(bjd_tdb <= 0):
+            raise ValueError(f"Barycentric Julian Dates (TDB) 'bjd_tdb' must be finite and positive. Got {bjd_tdb}.")
+        bjd_arr = bjd_tdb.astype(float)
+    else:  # A single date
+        bjd_arr = np.atleast_1d(_check_real(bjd_tdb, "bjd_tdb", "Barycentric Julian Date (TDB)", None, "positive"))
+    #
+    if not isinstance(coords, SkyCoord):
+        raise TypeError(f"Coordinates 'coords' must be an astropy SkyCoord. Got {type(coords).__name__}.")
+    #
+    if not isinstance(location, EarthLocation):
+        raise TypeError(f"Observatory location 'location' must be an astropy EarthLocation. Got {type(location).__name__}.")
+
+
+    # ####################  COMPUTATION  ####################
+    jd_tdb = bjd_arr.copy()  # First guess: the light-travel time is neglected
+    for _ in range(2):
+        ltt_bary = Time(jd_tdb, format="jd", scale="tdb").light_travel_time(coords, "barycentric", location=location)
+        jd_tdb   = bjd_arr - ltt_bary.to_value(u.day)  # JD_TDB = BJD_TDB - ltt, evaluated at the current JD_TDB
+
+
+    # ####################  OUTPUT  ####################
+    return Time(jd_tdb, format="jd", scale="tdb").utc
+
+
+
+
+# ==============================
+def _reference_epochs(
+                      bjd0        : float | None,
+                      hjd0        : float | None,
+                      jd0         : float | None,
+                      epoch_scale : str,
+                      coords      : SkyCoord,
+                      location    : EarthLocation
+    ) -> tuple[float, float, float]:
+    """
+    Express the reference epoch of a periodic object as BJD_TDB, HJD (UTC) and JD (UTC).
+
+    ----------
+    Parameters
+    ----------
+        bjd0 : float | None
+            Reference epoch as a Barycentric Julian Date (TDB), or None.
+
+        hjd0 : float | None
+            Reference epoch as a Heliocentric Julian Date (UTC), or None.
+
+        jd0 : float | None
+            Reference epoch as a Julian Date (UTC), or None.
+
+        epoch_scale : str
+            Time stamp of the epoch that is used: 'bjd', 'hjd' or 'jd' (see
+            '_check_epochs').
+
+        coords : SkyCoord
+            Coordinates of the object.
+
+        location : EarthLocation
+            Location of the observatory.
+
+    -------
+    Returns
+    -------
+        epochs : tuple[float, float, float]
+            Tuple (bjd0, hjd0, jd0) with the same instant in the three time
+            stamps.
+
+    ------
+    Raises
+    ------
+        TypeError
+            If any input has the wrong type.
+
+        ValueError
+            If 'epoch_scale' is not 'bjd', 'hjd' or 'jd', or if the epoch it
+            selects is None.
+
+    -----
+    Notes
+    -----
+        - The given epoch is a single instant. A JD is the time at which the
+          light of the event reached the observatory, and its BJD and HJD
+          follow from the light-travel times at that instant. HJD and BJD
+          are converted back to the observatory time by fixed-point
+          iteration (five iterations for HJD and two for BJD converge to < 1
+          ms).
+
+        - The three values describe the same event, so any of them gives
+          the same phases and events (see '_phases' and 'periodic_event').
+
+        - This helper is shared by 'periodic_event', 'obs_phase' and
+          'obs_phase_night'.
+    """
+
+    # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
+    from astropy.coordinates import EarthLocation, SkyCoord
+    from astropy.time import Time
+    import astropy.units as u
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_real
+
+
+    # ####################  INPUTS VALIDATION  ####################
+    # ##########  VALUES  ##########
+    for epoch_name, epoch in (("bjd0", bjd0), ("hjd0", hjd0), ("jd0", jd0)):
+        _check_real(epoch, epoch_name, "Reference epoch", "in d", allow_none=True)
+    #
+    if epoch_scale not in ("bjd", "hjd", "jd"):
+        raise ValueError(f"Time stamp of the reference epoch 'epoch_scale' must be 'bjd', 'hjd' or 'jd'. Got {epoch_scale!r}.")
+    elif {'bjd' : bjd0, 'hjd' : hjd0, 'jd' : jd0}[epoch_scale] is None:
+        raise ValueError(f"Reference epoch '{epoch_scale}0' selected by 'epoch_scale' must not be None.")
+    #
+    if not isinstance(coords, SkyCoord):
+        raise TypeError(f"Coordinates 'coords' must be an astropy SkyCoord. Got {type(coords).__name__}.")
+    #
+    if not isinstance(location, EarthLocation):
+        raise TypeError(f"Observatory location 'location' must be an astropy EarthLocation. Got {type(location).__name__}.")
+
+
+    # ####################  COMPUTATION  ####################
+    # ##########  OPTION 1: BJD_TDB -> TIME AT THE OBSERVATORY  ##########
+    if epoch_scale == "bjd":
+        t0 = _utc_from_bjd(bjd0, coords, location)[0]
+
+
+    # ##########  OPTION 2: HJD -> TIME AT THE OBSERVATORY  ##########
+    elif epoch_scale == "hjd":
+        jd_guess = hjd0  # First guess: the light-travel time is neglected
+        for _ in range(5):  # Five iterations converge to < 1 ms
+            ltt_helio = Time(jd_guess, format="jd", scale="utc").light_travel_time(coords, "heliocentric", location=location)
+            jd_guess  = hjd0 - ltt_helio.to_value(u.day)  # JD = HJD - light-travel time to the heliocenter
+        t0 = Time(jd_guess, format="jd", scale="utc")
+
+
+    # ##########  OPTION 3: JD  ##########
+    else:
+        t0 = Time(jd0, format="jd", scale="utc")
+
+
+    # ##########  THE THREE TIME STAMPS  ##########
+    jd0  = float(t0.utc.jd)
+    hjd0 = jd0 + float(t0.light_travel_time(coords, "heliocentric", location=location).to_value(u.day))  # HJD (UTC)
+    bjd0 = float(_bjd_tdb(t0, coords, location)[0]) if epoch_scale != "bjd" else float(bjd0)  # The given BJD is kept exactly
+
+
+    # ####################  OUTPUT  ####################
+    return bjd0, hjd0, jd0
 
 
 
@@ -1959,18 +2138,17 @@ def _phases(
             coords   : SkyCoord,
             location : EarthLocation,
             period   : float,
-            hjd0     : float,
-            jd0      : float,
-            hjd_flag : bool
+            bjd0     : float
     ) -> np.ndarray[float]:
     """
-    Compute the phases of a periodic object at the given UTC times, from its reference epoch and period.
+    Compute the phases of a periodic object at the given times, from its reference epoch (BJD_TDB) and period.
 
     ----------
     Parameters
     ----------
         times : Time
-            Observation times (UTC), scalar or array.
+            Observation times at the observatory (e.g. UTC), scalar or
+            array.
 
         coords : SkyCoord
             Coordinates of the object.
@@ -1981,15 +2159,9 @@ def _phases(
         period : float
             Period in days. Must be positive.
 
-        hjd0 : float
-            Reference epoch (phase 0) as a Heliocentric Julian Date (UTC).
-
-        jd0 : float
-            Reference epoch (phase 0) as a Julian Date (UTC).
-
-        hjd_flag : bool
-            True if the ephemeris is defined in HJD (phases from HJD and
-            'hjd0'), False if it is defined in JD (phases from JD and 'jd0').
+        bjd0 : float
+            Reference epoch (phase 0) as a Barycentric Julian Date in TDB
+            (see '_reference_epochs'). Must be positive.
 
     -------
     Returns
@@ -2004,26 +2176,25 @@ def _phases(
             If any input has the wrong type.
 
         ValueError
-            If 'period' or the reference epoch selected by 'hjd_flag' is not
-            finite or not positive.
+            If 'period' or 'bjd0' is not finite or not positive.
 
     -----
     Notes
     -----
-        - Phases are computed as:
-                φ = ((t - T0) mod P) / P
-          using HJD for both t and T0 if 'hjd_flag' is True, and JD
-          otherwise. HJD values are in UTC (classical convention).
+        - Phases are computed in BJD_TDB, the time stamp in which the
+          period is constant (see '_bjd_tdb'):
+                φ = ((BJD_TDB(t) - BJD_TDB,0) mod P) / P
 
-        - Shared by 'panorama.obs.obs_phase' and 'panorama.obs.obs_phase_night'.
+        - The reference epoch is always converted to BJD_TDB first, so the
+          phases do not depend on whether it was given as BJD, HJD or JD.
+
+        - This helper is shared by 'panorama.obs.obs_phase' and
+          'panorama.obs.obs_phase_night'.
     """
 
     # ####################  MODULES & PACKAGES  ####################
     # ##### PYTHON #####
-    from astropy.coordinates import EarthLocation, SkyCoord
     from astropy.time import Time
-    import astropy.units as u
-    import numpy as np
 
 
     # ##### PANORAMA #####
@@ -2032,37 +2203,20 @@ def _phases(
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(times, Time):
+    if not isinstance(times, Time):  # The other types are checked by '_bjd_tdb'
         raise TypeError(f"Observation times 'times' must be an astropy Time. Got {type(times).__name__}.")
-    #
-    if not isinstance(coords, SkyCoord):
-        raise TypeError(f"Coordinates 'coords' must be an astropy SkyCoord. Got {type(coords).__name__}.")
-    #
-    if not isinstance(location, EarthLocation):
-        raise TypeError(f"Observatory location 'location' must be an astropy EarthLocation. Got {type(location).__name__}.")
     #
     period = _check_real(period, "period", "Period", "in days", "positive")
     #
-    if not isinstance(hjd_flag, bool):
-        raise TypeError(f"HJD flag 'hjd_flag' must be a boolean. Got {type(hjd_flag).__name__}.")
-    #
-    if hjd_flag:  # Only the epoch used by the ephemeris is needed
-        hjd0 = _check_real(hjd0, "hjd0", "Reference Heliocentric Julian Date", None, "positive")
-    else:
-        jd0 = _check_real(jd0, "jd0", "Reference Julian Date", None, "positive")
+    bjd0 = _check_real(bjd0, "bjd0", "Reference Barycentric Julian Date (TDB)", None, "positive")
 
 
     # ####################  COMPUTATION  ####################
-    times_jd = np.atleast_1d(times.utc.jd)  # JD (UTC)
-    if hjd_flag:
-        ltt_helio = times.light_travel_time(coords, "heliocentric", location=location)  # Heliocentric light-travel time at each time
-        phases    = ((times_jd + np.atleast_1d(ltt_helio.to_value(u.day)) - hjd0) % period) / period  # From HJD (UTC)
-    else:
-        phases = ((times_jd - jd0) % period) / period  # From JD (UTC)
+    times_bjd = _bjd_tdb(times, coords, location)  # BJD_TDB of each time
 
 
     # ####################  OUTPUT  ####################
-    return phases
+    return ((times_bjd - bjd0) % period) / period
 
 
 
@@ -2125,8 +2279,8 @@ def _draw_phase_range(
     -----
     Notes
     -----
-        - Used by 'panorama.obs.obs_phase_night' for the phases covered on
-          each night and for the cumulative coverage.
+        - This helper is used by 'panorama.obs.obs_phase_night' to draw the
+          phases covered on each night and the cumulative coverage.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -2135,7 +2289,7 @@ def _draw_phase_range(
 
 
     # ##### PANORAMA #####
-    from ..units.units_support import _check_real
+    from ..units.units_support import _check_bool, _check_real
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -2149,8 +2303,7 @@ def _draw_phase_range(
     #
     final_phase = _check_real(final_phase, "final_phase", "Final phase", "dimensionless", (0., 1., "[]"))
     #
-    if not isinstance(full, bool):
-        raise TypeError(f"Full coverage flag 'full' must be a boolean. Got {type(full).__name__}.")
+    _check_bool(full, "full", "Full coverage flag")
     #
     linewidth = _check_real(linewidth, "linewidth", "Line width", "in points", "positive")
 
@@ -2202,11 +2355,11 @@ def _compute_obs_night(
     Returns
     -------
         night_time : list[str]
-            Two-element list with the observing night ('YYYY-MM-DD', date on
-            which the night started) and the UTC observation time
-            ('HH:MM:SS'). A date without time is taken as the night itself
-            (time 'N/A'), and ['N/A', 'N/A'] is returned if 'date_obs' is
-            missing or cannot be parsed.
+            Two-element list with the observing night ('YYYY-MM-DD'),
+            identified by the date on which it started, and the UTC
+            observation time ('HH:MM:SS'). A date without time is taken as
+            the night itself, with the time set to 'N/A'. If 'date_obs' is
+            missing or cannot be parsed, ['N/A', 'N/A'] is returned.
 
     ------
     Raises
@@ -2220,28 +2373,31 @@ def _compute_obs_night(
     -----
     Notes
     -----
-        - Example with night_split_hour = 9 (HERMES): an exposure at
-          '2026-11-02T03:10:00' belongs to the night of '2026-11-01', while
-          one at '2026-11-01T22:00:00' belongs to the same date.
+        - For example, with night_split_hour = 10 (HERMES), an exposure at
+          '2026-11-02T03:10:00' belongs to the night of '2026-11-01', and an
+          exposure at '2026-11-01T22:00:00' belongs to the night of the same
+          date.
 
-        - The observation time is the UTC time of DATE-OBS, not shifted.
+        - The observation time is the UTC time of DATE-OBS without any
+          shift.
 
         - A missing or unreadable DATE-OBS does not raise an error, so that
           one bad header never stops the cataloging of a whole folder.
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     from datetime import datetime, timedelta
-    import numbers
     import warnings
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_integer
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(night_split_hour, numbers.Integral) or isinstance(night_split_hour, bool):
-        raise TypeError(f"Night split hour 'night_split_hour' must be an integer (UTC hour). Got {type(night_split_hour).__name__}.")
-    elif not 0 <= night_split_hour <= 23:
-        raise ValueError(f"Night split hour 'night_split_hour' must lie in [0, 23] (UTC hour). Got {night_split_hour}.")
+    night_split_hour = _check_integer(night_split_hour, "night_split_hour", "Night split hour", "UTC hour", (0, 23, "[]"))
     #
     if not isinstance(date_obs, str) or not date_obs.strip():  # Missing DATE-OBS: no error (see Notes)
         return ["N/A", "N/A"]
@@ -2299,7 +2455,8 @@ def _get_header_value(
             astropy.io.fits.Header to search.
 
         aliases : list[str] | tuple[str, ...]
-            Possible keywords, tried in order; the first one present wins.
+            Possible keywords, tried in order. The first keyword present is
+            used.
 
         default : object
             Value returned if none of the keywords is present.
@@ -2314,14 +2471,14 @@ def _get_header_value(
     Raises
     ------
         TypeError
-            If 'header' is not a FITS header, or 'aliases' is not a list or
-            tuple of strings.
+            If 'header' is not a FITS header, or if 'aliases' is not a list
+            or tuple of strings.
 
     -----
     Notes
     -----
-        - Keywords present but empty (e.g. OBJECT = '') are skipped, so that
-          the next alias or the default is used.
+        - Keywords that are present but empty (e.g. OBJECT = '') are
+          skipped, and the next alias or the default is used instead.
 
         - String values are returned without surrounding whitespace.
     """
@@ -2365,28 +2522,29 @@ class _WeatherService:
     """
     Retrieve and normalize the live weather data of the observatories shown in BinarAlt.
 
-    BinarAlt's weather panel needs live data from each observatory's own
-    weather page, but none of those sites send CORS headers, so a fetch()
-    from the page itself (served from this local server's own origin) would
-    always be blocked by the browser. Fetching server-side has no such
-    restriction, so the page calls this server's own '/weather' endpoint and
-    this proxy does the upstream request.
+    The weather panel of BinarAlt requires live data from the weather page
+    of each observatory. Because none of these sites sends CORS headers, the
+    browser blocks any fetch() issued by the page itself, which is served
+    from the origin of this local server. Server-side requests have no such
+    restriction. The page therefore calls the '/weather' endpoint of this
+    server, and this proxy performs the upstream request.
 
-    None of these sites expose a documented, stable API: each fetcher
-    targets the data source used by that site's own front-end (a JSON API
-    for the OT stations and the TNG, or a small regular expression over the
-    plain HTML for the others), found by inspecting each site's network
-    requests. They can break if a site changes its markup. Each fetcher
-    fails independently, falling back to '-' per field, and never raises
-    into the HTTP response.
+    None of these sites exposes a documented, stable API. Each fetcher
+    therefore targets the data source used by the front-end of its site,
+    which was identified by inspecting the network requests of the site.
+    This source is a JSON API for the OT stations and the TNG. For the other
+    stations, a short regular expression is applied to the plain HTML. The
+    fetchers can break if a site changes its markup. Each fetcher fails
+    independently, falls back to '-' for every missing field and never
+    raises an exception into the HTTP response.
 
     ----------
     Parameters
     ----------
         cache_ttl : int | float, optional
             Time, in seconds, during which a reading is reused before
-            fetching it again. Must be finite and non-negative. Default is
-            20.
+            fetching it again. Must be finite and non-negative.
+            Default is 20.
 
     -----
     Notes
@@ -2402,19 +2560,18 @@ class _WeatherService:
         2. RESULTS
             - Every result has the same keys: 'ok', 'source_url',
               'temperature', 'humidity', 'wind_speed', 'wind_direction',
-              'precipitation', 'dust' and 'seeing' (formatted strings, '-'
-              if not available; see '_blank').
+              'precipitation', 'dust' and 'seeing'. The values are formatted
+              strings, or '-' if not available (see '_blank').
 
-            - Wind directions follow the meteorological convention: the
-              direction the wind blows FROM (0 deg / N = from the north).
+            - Wind directions follow the meteorological convention and give
+              the direction the wind blows FROM (0 deg / N = from the north).
 
             - Every numeric value carries its unit, and the precipitation is
-              always 'True' or 'False'; '-' only means
-              that the station does not provide the value (see
-              '_with_units').
+              always 'True' or 'False'. The value '-' only means that the
+              station does not provide the quantity (see '_with_units').
 
         3. THREADS
-            - The cache is protected by a lock, since the server handles
+            - The cache is protected by a lock, because the server handles
               requests in several threads.
 
         4. METHODS LAYOUT
@@ -2521,20 +2678,22 @@ class _WeatherService:
 
             post : bool, optional
                 If True, the URL is requested with an empty POST instead of a
-                GET (for data endpoints that the station page itself requests
-                by POST, e.g. that of CAHA). Default is False.
+                GET. This option serves the data endpoints that the station
+                page itself requests by POST (e.g. that of CAHA).
+                Default is False.
 
         -------
         Returns
         -------
             text : str
-                Response body decoded as UTF-8 (invalid bytes replaced).
+                Response body decoded as UTF-8, with invalid bytes replaced.
 
         ------
         Raises
         ------
             urllib.error.URLError
-                If the request fails or times out (caught by the fetchers).
+                If the request fails or times out. The fetchers catch this
+                error.
         """
 
         # ##########  MODULES & PACKAGES  ##########
@@ -2595,9 +2754,9 @@ class _WeatherService:
 
                     - 'precipitation' : str
                         'True' if precipitation is detected and 'False' if
-                        not ('-' if not available). Each fetcher may give an
-                        amount or a state of its own (e.g. '0.0 mm', 'Dry');
-                        '_with_units' converts it to 'True' / 'False'.
+                        not ('-' if not available). Each fetcher may give its
+                        own amount or state (e.g. '0.0 mm', 'Dry'), which
+                        '_with_units' converts to 'True' or 'False'.
 
                     - 'dust' : str
                         Dust concentration in µg/m³ ('-' if not available).
@@ -2631,8 +2790,9 @@ class _WeatherService:
         Parameters
         ----------
             deg : object
-                Wind direction in degrees (number or numeric string); 0 deg / N
-                means wind blowing FROM the north.
+                Wind direction in degrees, given as a number or a numeric
+                string. A direction of 0 deg / N means wind blowing FROM the
+                north.
 
         -------
         Returns
@@ -2684,7 +2844,7 @@ class _WeatherService:
         Returns
         -------
             is_number : bool
-                True for finite int or float values.
+                True for finite int or float values, and False otherwise.
         """
 
         # ##########  MODULES & PACKAGES  ##########
@@ -2732,7 +2892,7 @@ class _WeatherService:
                      index  : int
         ) -> float | None:
         """
-        Read a number of a whitespace-separated status feed.
+        Read a number from a whitespace-separated status feed.
 
         ----------
         Parameters
@@ -2747,7 +2907,7 @@ class _WeatherService:
         Returns
         -------
             value : float | None
-                Finite value, or None if missing or not numeric.
+                Finite value, or None if the value is missing or not numeric.
         """
 
         # ##########  MODULES & PACKAGES  ##########
@@ -2766,7 +2926,7 @@ class _WeatherService:
                     result : dict[str, bool | str]
         ) -> dict[str, bool | str]:
         """
-        Make every value of a normalized result carry its unit, and the precipitation be 'True' or 'False'.
+        Add its unit to every value of a normalized result and write the precipitation as 'True' or 'False'.
 
         ----------
         Parameters
@@ -2787,18 +2947,20 @@ class _WeatherService:
               '10.2 ºC' on the GTC page) is replaced with '°'.
 
             - The precipitation is always written as 'False' (dry) or 'True'
-              (precipitation detected), whatever the station gives: an
-              amount, with or without unit (e.g. '0.0 mm', or '0.0' on the
-              MAGIC page), is 'False' only if it is 0; a state is 'False' if
-              it is 'dry', 'clear', 'false' or 'no' (any case), and 'True'
-              otherwise (e.g. 'Wet', 'DRY' -> 'False', 'Raining').
+              (precipitation detected), whatever the format given by the
+              station. An amount, with or without unit (e.g. '0.0 mm', or
+              '0.0' on the MAGIC page), is 'False' only if it is 0. A state is
+              'False' if it is 'dry', 'clear', 'false' or 'no' in any case
+              (e.g. 'DRY' -> 'False'), and 'True' otherwise (e.g. 'Wet',
+              'Raining').
 
-            - Any other bare number gets the unit of its field, i.e. the unit
-              in which every fetcher reports it (°C, %, m/s, µg/m³ and
-              arcsec; see '_blank'). Wind directions given as a compass point
-              (e.g. 'SW') are left as they are.
+            - Any other bare number receives the unit of its field, that is,
+              the unit in which every fetcher reports it (°C, %, m/s, µg/m³
+              and arcsec; see '_blank'). Wind directions given as a compass
+              point (e.g. 'SW') are left as they are.
 
-            - '-' (value not provided by the station) is never changed.
+            - The value '-', which means that the station does not provide
+              the quantity, is never changed.
         """
 
         # ##########  MODULES & PACKAGES  ##########
@@ -2892,24 +3054,26 @@ class _WeatherService:
                 'not', 'tng', 'gtc', 'int', 'magic', 'liverpool' or 'caha'.
 
             force : bool, optional
-                If True (manual refresh button of BinarAlt's WEATHER panel),
-                the cache is bypassed and a fresh reading is fetched.
-                Default is False.
+                If True, the cache is bypassed and a fresh reading is
+                fetched. This option corresponds to the manual refresh button
+                of the WEATHER panel of BinarAlt. Default is False.
 
         -------
         Returns
         -------
             payload : dict[str, bool | str]
                 Normalized result (see '_blank'), plus an 'error' key (str)
-                when the station is unknown or the fetcher fails.
+                when the fetcher fails. For an unknown station, only the 'ok'
+                and 'error' keys are returned.
 
         -----
         Notes
         -----
             - Results are cached for 'cache_ttl' seconds.
 
-            - Invalid inputs never raise: the error is reported in the
-              payload, so that the browser request is always answered.
+            - Invalid inputs never raise an exception. Instead, the error is
+              reported in the payload, so that the browser request is always
+              answered.
         """
 
         # ##########  MODULES & PACKAGES  ##########
@@ -2982,11 +3146,13 @@ class _WeatherService:
         -----
         Notes
         -----
-            - The three stations share the same JSON API (ocan.iac.es); only
-              the fields shown for each of them differ (see '_OCAN_FIELDS').
+            - The three stations share the same JSON API (ocan.iac.es), and
+              only the fields shown for each station differ (see
+              '_OCAN_FIELDS').
 
-            - The API gives dust in mg/m³, converted here to µg/m³, and a
-              seeing of 0 when there is no measurement.
+            - The API gives the dust concentration in mg/m³, which is
+              converted here to µg/m³. It gives a seeing of 0 when there is no
+              measurement.
         """
 
         # ##########  MODULES & PACKAGES  ##########
@@ -3048,9 +3214,9 @@ class _WeatherService:
         -----
         Notes
         -----
-            - The public page is an iframe shell; the actual readings are in
-              latest_not.php. The seeing is the ING DIMM and the dust the TNG
-              aerosol monitor, as shown on the NOT page.
+            - The public page is an iframe shell, and the readings are in
+              latest_not.php. As shown on the NOT page, the seeing comes from
+              the ING DIMM and the dust from the TNG aerosol monitor.
         """
 
         # ##########  COMPUTATION  ##########
@@ -3161,8 +3327,8 @@ class _WeatherService:
         -----
         Notes
         -----
-            - Weather values are contained directly in the server-rendered
-              HTML, already formatted with units.
+            - The weather values are contained in the server-rendered HTML
+              and are already formatted with units.
 
             - The wind direction is read from the CSS class of the wind
               indicator (e.g. 'NE'), and the seeing from the ING DIMM row.
@@ -3236,9 +3402,9 @@ class _WeatherService:
         -----
         Notes
         -----
-            - The weather page is server-rendered and contains the current
-              measurements, already formatted with units, directly in the
-              HTML. The wind speed is converted from km/h to m/s.
+            - The weather page is server-rendered, and its HTML contains the
+              current measurements, already formatted with units. The wind
+              speed is converted from km/h to m/s.
         """
 
         # ##########  MODULES & PACKAGES  ##########
@@ -3305,16 +3471,17 @@ class _WeatherService:
         -----
         Notes
         -----
-            - The weather page is server-rendered; fields shown as 'n/a' are
-              treated as missing. The wind speed is converted from km/h to
+            - The weather page is server-rendered, and fields shown as 'n/a'
+              are treated as missing. The wind speed is converted from km/h to
               m/s.
 
-            - The wind direction is shown as an image / CSS element rather
-              than a number, so it is not reported.
+            - The wind direction is shown as an image or CSS element rather
+              than as a number, so it is not reported.
 
-            - The rain reading has no unit on the page (and its explanation
-              page, rain.html, is no longer available), so it is reported as
-              'False' for 0 and 'True' otherwise (see '_with_units').
+            - The rain reading has no unit on the page, and its explanation
+              page (rain.html) is no longer available. The reading is
+              therefore reported as 'False' for 0 and 'True' otherwise (see
+              '_with_units').
         """
 
         # ##########  MODULES & PACKAGES  ##########
@@ -3380,9 +3547,11 @@ class _WeatherService:
         Notes
         -----
             - The dashboard obtains its data from the V2/met_now status
-              feed, a whitespace-separated list of values: rain state (2),
-              wind speed in m/s (6), wind bearing (7), temperature in °C (8)
-              and relative humidity as a fraction (10).
+              feed, which is a whitespace-separated list of values. The
+              fetcher reads the rain state (2), the wind speed in m/s (6), the
+              wind bearing (7), the temperature in °C (8) and the relative
+              humidity as a fraction (10), where the numbers in parentheses
+              are the positions in the feed.
 
             - The feed gives the direction the wind blows TO, so 180 deg are
               added to follow the meteorological convention (FROM).
@@ -3442,39 +3611,42 @@ class _WeatherService:
         -----
             1. SOURCE
                 - The public page is the CAHA "Seeing and Extinction Monitor"
-                  (www.caha.es/instruments/seeing-and-extinction-monitor),
-                  whose table (WDXI/WDXING/seeing.php) is filled in by its
-                  script seeing.js with an AJAX POST request to getSeeing.php
-                  every 10 s. This fetcher reads that response directly.
+                  (www.caha.es/instruments/seeing-and-extinction-monitor).
+                  Its table (WDXI/WDXING/seeing.php) is filled in every 10 s
+                  by the script seeing.js, which sends an AJAX POST request
+                  to getSeeing.php. This fetcher reads the response of that
+                  request directly.
 
-                - The response is a single line of space-separated values, at
-                  fixed positions (0-based, as read by seeing.js): temperature
-                  in °C (7), relative humidity in % (13), wind speed in m/s
-                  (16), wind direction in degrees (18), dust in µg/m³ (49) and
-                  the V-band seeing of the last RoboDIMM reading in arcsec
-                  (61). The other positions hold the display colors of each
-                  value, the dew point, gust, pressure, cloud sensor, Sun and
-                  Moon data and the date, status, star and airmass of the DIMM
-                  reading.
+                - The response is a single line of space-separated values at
+                  fixed positions (0-based, as read by seeing.js). The
+                  fetcher reads the temperature in °C (7), the relative
+                  humidity in % (13), the wind speed in m/s (16), the wind
+                  direction in degrees (18), the dust concentration in µg/m³
+                  (49) and the V-band seeing of the last RoboDIMM reading in
+                  arcsec (61). The other positions hold the display colors of
+                  each value, the dew point, gust, pressure, cloud sensor, Sun
+                  and Moon data, and the date, status, star and airmass of the
+                  DIMM reading.
 
-                - Rain is not shown by seeing.js: it is read from position 27,
-                  the first of the two rain amounts in mm (27 and 28) that
-                  follow the cloud sensor and its colors, as on the CAHA
-                  weather page ("30\" Measure" and "Total Rain").
+                - Rain is not shown by seeing.js. It is read from position
+                  27, the first of the two rain amounts in mm (27 and 28)
+                  that follow the cloud sensor and its colors. These two
+                  amounts appear on the CAHA weather page as "30\" Measure"
+                  and "Total Rain".
 
             2. FIELDS
-                - Non-numeric values leave their field as '-': e.g.
+                - Non-numeric values leave their field as '-', e.g.
                   '--------' for a missing DIMM reading, or 'wet' for the dust
-                  when its monitor cannot measure (high humidity). Seeing
-                  values outside (0, 10) arcsec are discarded.
+                  when its monitor cannot measure because of high humidity.
+                  Seeing values outside (0, 10) arcsec are discarded.
 
-                - The precipitation is read as the rain amount in mm and, like
-                  every precipitation, reported as 'False' (0.0 mm) or 'True'
-                  (see '_with_units'); 'True' is a precipitation alert in
-                  BinarAlt.
+                - The precipitation is read as the rain amount in mm. As for
+                  every station, it is reported as 'False' (0.0 mm) or 'True'
+                  (see '_with_units'), and 'True' is shown as a precipitation
+                  alert in BinarAlt.
 
-                - The seeing is the last DIMM reading, whatever its age (the
-                  DIMM only measures at night, with clear sky).
+                - The seeing is the last DIMM reading, whatever its age. The
+                  DIMM measures only at night under clear skies.
 
             3. AVAILABILITY
                 - 'ok' is True only if at least one field was read, so that
@@ -3482,8 +3654,9 @@ class _WeatherService:
                   reading in BinarAlt.
 
                 - The positions are those of seeing.js (version 2.1, with the
-                  dust values added in 2025); if CAHA changes them, the fields
-                  will be wrong or empty, and this fetcher must be updated.
+                  dust values added in 2025). If CAHA changes them, the
+                  fields become wrong or empty, and this fetcher must be
+                  updated.
         """
 
         # ##########  PARAMETERS  ##########
@@ -3541,15 +3714,17 @@ class _WeatherService:
 
 
 
+
 # ==============================
 class _BinarAltRequestHandler(http.server.SimpleHTTPRequestHandler):
     """
     HTTP request handler of the BinarAlt local server.
 
-    Serves the static files of the BinarAlt interface (binaralt.html and its
-    user guide, BinarAlt_UserGuide.pdf) and a '/weather' JSON endpoint backed
-    by the _WeatherService instance stored in 'weather_service' (set as a
-    class attribute before the server starts).
+    The handler serves the static files of the BinarAlt interface, namely
+    binaralt.html and its user guide, BinarAlt_UserGuide.pdf. It also serves
+    a '/weather' JSON endpoint backed by the _WeatherService instance stored
+    in 'weather_service', which is set as a class attribute before the
+    server starts.
 
     ----------
     Parameters
@@ -3562,10 +3737,11 @@ class _BinarAltRequestHandler(http.server.SimpleHTTPRequestHandler):
     -----
     Notes
     -----
-        - Endpoint: GET /weather?station=<station>[&force=1]; 'force=1'
-          bypasses the cache (manual refresh button).
+        - The endpoint is GET /weather?station=<station>[&force=1]. The
+          parameter 'force=1' bypasses the cache and corresponds to the
+          manual refresh button.
 
-        - The server only listens on 127.0.0.1, so it is not reachable from
+        - The server listens only on 127.0.0.1, so it is not reachable from
           other machines.
 
         - The default per-request access log is silenced.
@@ -3689,9 +3865,9 @@ class _BinarAltRequestHandler(http.server.SimpleHTTPRequestHandler):
         -----
         Notes
         -----
-            - 'force=1' (or 'force=true') bypasses the cache (see
-              '_WeatherService._get'), as used by BinarAlt's manual refresh
-              button.
+            - The parameter 'force=1' (or 'force=true') bypasses the cache
+              (see '_WeatherService._get'). The manual refresh button of
+              BinarAlt uses this parameter.
         """
 
         # ##########  INPUTS VALIDATION  ##########
