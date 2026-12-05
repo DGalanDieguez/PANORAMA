@@ -50,9 +50,9 @@ def _check_real(
             messages, e.g. 'Effective temperature'.
 
         unit : str | None, optional
-            Unit or meaning shown between parentheses in the type error
-            (e.g. 'in K', 'dimensionless', 'log10(g / [cm s^-2])').
-            Default is None (nothing shown).
+            Unit or meaning shown between parentheses in the type and
+            constraint errors (e.g. 'in K', 'dimensionless',
+            'log10(g / [cm s^-2])'). Default is None (nothing shown).
 
         constraint : str | tuple[float, float, str] | None, optional
             Physical constraint on the value. It is 'positive' (> 0),
@@ -92,8 +92,9 @@ def _check_real(
 
         ValueError
             If 'value' is NaN (unless 'allow_nan'), infinite (unless
-            'allow_inf') or does not satisfy 'constraint', or if 'name',
-            'label' or 'constraint' are not valid.
+            'allow_inf'), an integer beyond the floating-point range or does
+            not satisfy 'constraint', or if 'name', 'label' or 'constraint'
+            are not valid.
 
     -----
     Notes
@@ -102,8 +103,8 @@ def _check_real(
           rather than with inline isinstance checks. Thus, the same argument
           gives the same error messages throughout the package, e.g.:
                 >>> Effective temperature 'teff' must be a real number (in K). Got str.
-                >>> Effective temperature 'teff' must be positive. Got -5.0.
-                >>> Hydrogen mass fraction 'H_frac' must lie in [0, 1]. Got 1.2.
+                >>> Effective temperature 'teff' must be positive (in K). Got -5.0.
+                >>> Hydrogen mass fraction 'H_frac' must lie in [0, 1] (dimensionless). Got 1.2.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -148,16 +149,23 @@ def _check_real(
     # ##########  TYPE  ##########
     if value is None and allow_none:  # Optional argument not given
         return None
+    unit_text = f" ({unit})" if unit else ''  # E.g. ' (in K)', shown in the type and constraint errors
     if not isinstance(value, numbers.Real) or isinstance(value, bool):  # numbers.Real also accepts NumPy scalars; bool is excluded explicitly
-        unit_text = f" ({unit})" if unit else ''  # E.g. ' (in K)'
         none_text = " or None" if allow_none else ''
         raise TypeError(f"{label} '{name}' must be a real number{unit_text}{none_text}. Got {type(value).__name__}.")
+
+
+    # ##########  FLOAT RANGE  ##########
+    try:
+        value = float(value)  # Python float (also for NumPy scalars and integers)
+    except OverflowError:  # Python integers beyond the floating-point range, e.g. 10**400
+        raise ValueError(f"{label} '{name}' must lie within the floating-point range (|x| < ~1.8e308). Got an integer with {len(str(abs(value)))} digits.") from None
 
 
     # ##########  FINITENESS  ##########
     if np.isnan(value):
         if allow_nan:  # Undefined value: returned without checking the constraint
-            return float(value)
+            return value
         expected = "must not be NaN" if allow_inf else "must be finite"
         raise ValueError(f"{label} '{name}' {expected}. Got {value}.")
     elif not allow_inf and np.isinf(value):  # ±inf only accepted for open limits
@@ -166,19 +174,19 @@ def _check_real(
 
     # ##########  CONSTRAINT  ##########
     if constraint == "positive" and value <= 0:
-        raise ValueError(f"{label} '{name}' must be positive. Got {value}.")
+        raise ValueError(f"{label} '{name}' must be positive{unit_text}. Got {value}.")
     elif constraint == "non-negative" and value < 0:
-        raise ValueError(f"{label} '{name}' must be non-negative. Got {value}.")
+        raise ValueError(f"{label} '{name}' must be non-negative{unit_text}. Got {value}.")
     elif isinstance(constraint, tuple):
         low, high, bounds = constraint
         above             = value >= low if bounds[0] == "[" else value > low  # '[': closed lower bound, '(': open
         below             = value <= high if bounds[1] == "]" else value < high  # ']': closed upper bound, ')': open
         if not (above and below):
-            raise ValueError(f"{label} '{name}' must lie in {bounds[0]}{low:g}, {high:g}{bounds[1]}. Got {value}.")
+            raise ValueError(f"{label} '{name}' must lie in {bounds[0]}{low:g}, {high:g}{bounds[1]}{unit_text}. Got {value}.")
 
 
     # ####################  OUTPUT  ####################
-    return float(value)  # Python float (also for NumPy scalars and integers)
+    return value
 
 
 
@@ -210,8 +218,8 @@ def _check_integer(
 
         unit : str | None, optional
             Unit or meaning of the argument, shown between parentheses in the
-            type error, e.g. 'in characters' or 'UTC hour'. Default is None
-            (nothing shown).
+            type and constraint errors, e.g. 'in characters' or 'UTC hour'.
+            Default is None (nothing shown).
 
         constraint : str | tuple[float, float, str] | None, optional
             Constraint on the value. It is 'positive' (> 0), 'non-negative' (>=
@@ -291,25 +299,25 @@ def _check_integer(
     # ##########  TYPE  ##########
     if value is None and allow_none:  # Optional argument not given
         return None
+    unit_text = f" ({unit})" if unit else ''  # E.g. ' (in characters)', shown in the type and constraint errors
     if not isinstance(value, numbers.Integral) or isinstance(value, bool):  # numbers.Integral also accepts NumPy integers; bool is excluded explicitly
-        unit_text = f" ({unit})" if unit else ''  # E.g. ' (in characters)'
         none_text = " or None" if allow_none else ''
         raise TypeError(f"{label} '{name}' must be an integer{unit_text}{none_text}. Got {type(value).__name__}.")
 
 
     # ##########  CONSTRAINT  ##########
     if constraint == "positive" and value <= 0:
-        raise ValueError(f"{label} '{name}' must be positive. Got {value}.")
+        raise ValueError(f"{label} '{name}' must be positive{unit_text}. Got {value}.")
     elif constraint == "non-negative" and value < 0:
-        raise ValueError(f"{label} '{name}' must be non-negative. Got {value}.")
+        raise ValueError(f"{label} '{name}' must be non-negative{unit_text}. Got {value}.")
     elif constraint == "non-zero" and value == 0:
-        raise ValueError(f"{label} '{name}' must be non-zero. Got {value}.")
+        raise ValueError(f"{label} '{name}' must be non-zero{unit_text}. Got {value}.")
     elif isinstance(constraint, tuple):
         low, high, bounds = constraint
         above             = value >= low if bounds[0] == "[" else value > low  # '[': closed lower bound, '(': open
         below             = value <= high if bounds[1] == "]" else value < high  # ']': closed upper bound, ')': open
         if not (above and below):
-            raise ValueError(f"{label} '{name}' must lie in {bounds[0]}{low:g}, {high:g}{bounds[1]}. Got {value}.")
+            raise ValueError(f"{label} '{name}' must lie in {bounds[0]}{low:g}, {high:g}{bounds[1]}{unit_text}. Got {value}.")
 
 
     # ####################  OUTPUT  ####################
@@ -658,7 +666,7 @@ def _edlen_refractive_index(
         n = 1 + (8342.13 + 2406030 / (130 - s2) + 15997 / (38.9 - s2)) / 1e8  # Refractive index of standard air, Edlén (1966)
 
     if not np.isfinite(n) or n <= 0:  # Only possible at or very close to the poles
-        raise ValueError(f"Vacuum wavelength 'wl_vac' = {wl_vac} Å gives a non-physical refractive index n = {n}; it must be finite and positive.")
+        raise ValueError(f"Vacuum wavelength 'wl_vac' must give a finite and positive refractive index (it lies at a pole of the Edlén formula). Got wl_vac = {wl_vac} Å and n = {n}.")
 
 
     # ####################  OUTPUT  ####################
@@ -733,7 +741,7 @@ def _logg2g(
         g = float(np.power(10., logg))  # Gravity in cm/s^2
 
     if not np.isfinite(g):
-        raise ValueError(f"{label} '{name}' = {logg} gives a non-finite gravity 10**{name}; it must be finite.")
+        raise ValueError(f"{label} '{name}' must give a finite gravity 10^{name}. Got {logg}.")
 
 
     # ####################  OUTPUT  ####################
@@ -879,7 +887,7 @@ def _radiative_acceleration(
         g_rad = float((kappa_e * cte.sigma_sb * (teff * u.K)**4 / cte.c).to(u.cm / u.s**2).value)  # g_rad = κ_e * σ * Teff^4 / c
 
     if not np.isfinite(g_rad):
-        raise ValueError(f"Effective temperature 'teff' = {teff} K gives a non-finite radiative acceleration; it must be finite.")
+        raise ValueError(f"Effective temperature 'teff' must give a finite radiative acceleration. Got {teff} K.")
 
 
     # ####################  OUTPUT  ####################
@@ -958,7 +966,7 @@ def _centrifugal_acceleration(
         g_cen = float(((vsini * u.km / u.s)**2 / (radius * u.Rsun)).to(u.cm / u.s**2).value)  # g_cen = (v sin i)^2 / R
 
     if not np.isfinite(g_cen):
-        raise ValueError(f"Projected rotational velocity 'vsini' = {vsini} km/s and stellar radius 'radius' = {radius} R☉ give a non-finite centrifugal acceleration; it must be finite.")
+        raise ValueError(f"Projected rotational velocity 'vsini' and stellar radius 'radius' must give a finite centrifugal acceleration. Got vsini = {vsini} km/s and radius = {radius} R☉.")
 
 
     # ####################  OUTPUT  ####################

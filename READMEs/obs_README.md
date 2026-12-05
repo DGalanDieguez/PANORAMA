@@ -55,7 +55,7 @@
 * Angles (altitudes, azimuths, separations) are in degrees, velocities in km/s, exposure times in seconds and the Moon illumination in percent (0–100). Altitudes are geometric, i.e. without atmospheric refraction, and the airmass is computed as sec z, where z is the zenith distance.
 * File arguments (inputs and outputs) accept a `str` or a `pathlib.Path`. Output directories are never created, so they must exist beforehand.
 * Plotting functions take a `show` argument and return the figure in `'fig'`, so that it can be saved afterward (e.g. with [`savefig_pkl`](tex_README.md#savefig_pkl)).
-* All functions validate their inputs before computing. They raise `TypeError` for wrong types, `FileNotFoundError` / `IsADirectoryError` / `NotADirectoryError` / `PermissionError` for invalid paths, and `ValueError` for invalid values. Invalid values include empty or non-finite ones, as well as coordinates, observatories or times that cannot be parsed. Error messages name the physical quantity, the argument and its unit (e.g. `Observatory longitude 'observatory['longitude']' must lie in [-180, 180] deg (East positive).`).
+* All functions validate their inputs before computing. They raise `TypeError` for wrong types, `FileNotFoundError` / `IsADirectoryError` / `NotADirectoryError` / `PermissionError` for invalid paths, and `ValueError` for invalid values. Invalid values include empty or non-finite ones, as well as coordinates, observatories or times that cannot be parsed. Error messages name the physical quantity, the argument and its unit (e.g. `Observatory longitude 'observatory['longitude']' must lie in [-180, 180] (in deg, East positive). Got 200.0.`).
 
 ---
 <br>
@@ -246,7 +246,7 @@ estimate_exposure(
                   snr_target : int | float
     ) -> float
 ```
-Computes the exposure time needed to reach a target SNR in the photon-noise (source-dominated) regime. In this regime, SNR ∝ √t, and therefore t<sub>final</sub> = t<sub>init</sub> (SNR<sub>target</sub> / SNR<sub>init</sub>)<sup>2</sup>. For faint targets, bright sky or short exposures, which correspond to the read-out and sky-noise regimes, the time is underestimated. The reference exposure should be taken under similar conditions of airmass, seeing, Moon and instrument setup. The function is the inverse of [`estimate_SNR`](#estimate_snr).
+Computes the exposure time needed to reach a target SNR in the photon-noise (source-dominated) regime. In this regime, SNR ∝ √t, and therefore t<sub>final</sub> = t<sub>init</sub> (SNR<sub>target</sub> / SNR<sub>init</sub>)<sup>2</sup>. The sky background and the dark current lower the SNR but keep its √t dependence. In contrast, for faint targets or short exposures the read-out noise dominates, and the SNR grows faster than √t, up to SNR ∝ t. The time is then overestimated if `t_init` is shorter than the resulting exposure and underestimated if it is longer. The reference exposure should be taken under similar conditions of airmass, seeing, Moon and instrument setup. The function is the inverse of [`estimate_SNR`](#estimate_snr).
 
 **Inputs:**
 
@@ -276,7 +276,7 @@ estimate_SNR(
              t_final  : int | float
     ) -> float
 ```
-Computes the SNR for a new exposure time in the photon-noise regime, SNR<sub>final</sub> = SNR<sub>init</sub> √(t<sub>final</sub> / t<sub>init</sub>). In the read-out or sky-noise dominated regimes, the SNR is overestimated. The function is the inverse of [`estimate_exposure`](#estimate_exposure).
+Computes the SNR for a new exposure time in the photon-noise regime, SNR<sub>final</sub> = SNR<sub>init</sub> √(t<sub>final</sub> / t<sub>init</sub>). The sky background and the dark current keep the √t dependence. In the read-out-noise dominated regime (faint targets, short exposures), the SNR grows faster than √t, so the SNR is underestimated if `t_final` is longer than `t_init` and overestimated if it is shorter. The function is the inverse of [`estimate_exposure`](#estimate_exposure).
 
 **Inputs:**
 
@@ -382,7 +382,7 @@ Computes the Sun and Moon ephemerides of an observing night. The Sun ephemerides
 | `'civil_evening'` | `str \| None` | End of the evening civil twilight (Sun at −6°). |
 | `'nautical_evening'` | `str \| None` | End of the evening nautical twilight (Sun at −12°). |
 | `'astro_evening'` | `str \| None` | End of the evening astronomical twilight (Sun at −18°). |
-| `'midnight'` | `str \| None` | Local (true solar) midnight (the Sun’s lower culmination on the local meridian). |
+| `'midnight'` | `str \| None` | Local (true solar) midnight (the Sun's lower culmination on the local meridian). |
 | `'astro_morning'` | `str \| None` | Start of the morning astronomical twilight (Sun at −18°). |
 | `'nautical_morning'` | `str \| None` | Start of the morning nautical twilight (Sun at −12°). |
 | `'civil_morning'` | `str \| None` | Start of the morning civil twilight (Sun at −6°). |
@@ -487,7 +487,7 @@ Computes the altitude and the observable dark hours of a target on each night of
 | `'nights'` | `list[str]` | Nights (`YYYY-MM-DD`). |
 | `'hours'` | `np.ndarray[float]` | Dark hours with the target above `min_alt` [h]. |
 | `'dark_hours'` | `np.ndarray[float]` | Total dark time [h] (0.0 without dark time). |
-| `'alt_midnight'` | `np.ndarray[float]` | Altitude of the target at local midnight, i.e. at the Sun’s lower culmination on the local meridian [deg]. |
+| `'alt_midnight'` | `np.ndarray[float]` | Altitude of the target at local midnight, i.e. at the Sun's lower culmination on the local meridian [deg]. |
 | `'max_alt'` | `np.ndarray[float]` | Maximum altitude of the target during dark time [deg] (`NaN` without dark time). |
 | `'moon_illumination'` | `np.ndarray[float]` | Illuminated fraction of the Moon at local midnight [%]. |
 | `'best_night'` | `str` | Night with the most observable hours (the first one in case of ties). |
@@ -553,7 +553,7 @@ Predicts the upcoming events of the linear ephemeris T(E) = T<sub>0</sub> + (pha
 | `'observable'` | `list[bool]` | `True` if the event happens in dark time (Sun below −18°) with the target above `min_alt`. |
 | `'altitude'` | `list[float]` | Altitude of the target at each event [deg]. |
 
-**Raises:** `TypeError` for wrong types and `ValueError` for non-finite or out-of-range values, a missing reference epoch, or unparsable coordinates, observatories or times. A `UserWarning` is issued if several reference epochs are given.
+**Raises:** `TypeError` for wrong types and `ValueError` for non-finite or out-of-range values, a missing reference epoch, or unparsable coordinates, observatories or times. A `PANORAMA_UserWarning` is issued if several reference epochs are given.
 
 **Tutorial:** [`obs_tutorial.ipynb`](../Tutorials/obs_tutorial.ipynb), Sect. 6.1 — predicting eclipses and other events.
 
@@ -602,7 +602,7 @@ Computes the phase φ = ((t − T<sub>0</sub>) mod P) / P of a periodic object o
 | `'times_jd'` | `list[float]` | Observation times [JD, UTC]. |
 | `'phases'` | `list[float]` | Phases, in [0, 1). |
 
-**Raises:** `TypeError` for wrong types and `ValueError` for non-finite or out-of-range values, a missing reference epoch, or unparsable coordinates, observatories or times. A `UserWarning` is issued if several reference epochs are given.
+**Raises:** `TypeError` for wrong types and `ValueError` for non-finite or out-of-range values, a missing reference epoch, or unparsable coordinates, observatories or times. A `PANORAMA_UserWarning` is issued if several reference epochs are given.
 
 **Tutorial:** [`obs_tutorial.ipynb`](../Tutorials/obs_tutorial.ipynb), Sect. 6.2 — orbital phases of observations.
 
@@ -622,7 +622,7 @@ obs_phase_night(
                 show        : bool = True
     ) -> dict[str, SkyCoord | float | Observer | list | Figure]
 ```
-Computes the range of phases covered on each night while the target is observable, i.e. between the astronomical twilights and above `min_alt`. The observable window is sampled on a 2-min grid, and the `min_alt` crossings are interpolated. The phases are computed in BJD<sub>TDB</sub> as in [`obs_phase`](#obs_phase). The figure shows the phases covered on each night, with the UTC start and end of each window, and the cumulative coverage of the run. Nights whose window is longer than the period are flagged as full coverage. Where the Sun never reaches −18°, a warning is issued and the night is reported as not observable. The function shows whether a campaign samples the whole orbit (e.g. for SB2 disentangling or light-curve coverage).
+Computes the range of phases covered on each night while the target is observable, i.e. between the astronomical twilights and above `min_alt`. The observable window is sampled on a 2-min grid, and the `min_alt` crossings are interpolated. The phases are computed in BJD<sub>TDB</sub> as in [`obs_phase`](#obs_phase). The figure shows the phases covered on each night, with the UTC start and end of each window, and the cumulative coverage of the run. Nights whose window is longer than the period are flagged as full coverage. The window runs from the first to the last crossing of `min_alt`, so a gap in which the target sinks below `min_alt` and rises again within the night (e.g. a circumpolar target in a long winter night) is counted as covered. Where the Sun never reaches −18°, a warning is issued and the night is reported as not observable. The function shows whether a campaign samples the whole orbit (e.g. for SB2 disentangling or light-curve coverage).
 
 **Inputs:**
 
@@ -658,7 +658,7 @@ Computes the range of phases covered on each night while the target is observabl
 | `'times_jd'` | `list[list[float]]` | Times `[start, end]` of the observable window [JD, UTC]; `[NaN, NaN]` if not observable. |
 | `'fig'` | `Figure` | The `matplotlib` phase-coverage figure. |
 
-**Raises:** `TypeError` for wrong types and `ValueError` for non-finite or out-of-range values, a missing reference epoch, or unparsable coordinates, observatories or nights. A `UserWarning` is issued if several reference epochs are given.
+**Raises:** `TypeError` for wrong types and `ValueError` for non-finite or out-of-range values, a missing reference epoch, or unparsable coordinates, observatories or nights. A `PANORAMA_UserWarning` is issued if several reference epochs are given.
 
 **Tutorial:** [`obs_tutorial.ipynb`](../Tutorials/obs_tutorial.ipynb), Sect. 6.3 — phase coverage of an observing run.
 
@@ -763,6 +763,7 @@ On the server side, `binaralt` uses only the Python standard library. Its live w
 | `src/panorama/support/tex/tex_support.py` | Validation of output files (`_check_output_file`, used by `fits_catalog`). |
 | `src/panorama/support/prismas/prismas_support.py` | Validation of directories (`_check_directory`, used by `fits_catalog` for `folder`). |
 | `src/panorama/support/spec/spec_support.py` | Validation of NumPy arrays (`_check_array`, with any number of dimensions), reused by `_above` and `_observable`. |
+| `src/panorama/support/package/package_style.py` | Terminal style shared by the whole package (see [Section 2.18 of the conventions](conventions_README.md#218-terminal-output)): category of the warnings of PANORAMA (`_PanoramaUserWarning`), displayed as `PANORAMA_UserWarning` and in color by the hooks that the package `__init__.py` installs, colors of the messages of `binaralt` (`_style`), and the stack level that makes the warnings of `_check_epochs` and `_compute_obs_night` point to the line of the user's code (`_caller_stacklevel`). |
 
 ---
 <br>

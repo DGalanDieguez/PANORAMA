@@ -87,6 +87,7 @@ def nobib(
 
 
     # ##### PANORAMA #####
+    from .support.package.package_style import _PanoramaUserWarning
     from .support.tex.tex_support import _check_input_file, _read_bib_entries, _read_cited_keys
 
 
@@ -108,6 +109,7 @@ def nobib(
         warnings.warn(
                       "The document uses \\nocite{*}: every .bib entry is formally cited. "
                       "The wildcard is ignored and only explicit citations are compared.",
+                      _PanoramaUserWarning,
                       stacklevel=2  # Point the warning to the caller
                      )
         cited_keys.discard("*")  # The wildcard is not a key
@@ -470,6 +472,7 @@ def queryviz(
 
 
     # ##### PANORAMA #####
+    from .support.package.package_style import _PanoramaUserWarning
     from .support.tex.tex_support import _check_output_file, _normalize_name, _read_object_names
     from .support.units.units_support import _check_integer, _check_string
 
@@ -513,7 +516,7 @@ def queryviz(
             else:
                 results[orig] = None
         except Exception as e:
-            warnings.warn(f"VizieR query for '{orig}' failed ({e}).", stacklevel=2)  # Non-fatal: the loop goes on with the next object
+            warnings.warn(f"VizieR query for '{orig}' failed ({e}).", _PanoramaUserWarning, stacklevel=2)  # Non-fatal: the loop goes on with the next object
             results[orig] = None
 
 
@@ -677,6 +680,7 @@ def querysimbad(
 
 
     # ##### PANORAMA #####
+    from .support.package.package_style import _PanoramaUserWarning
     from .support.tex.tex_support import _check_output_file, _get_simbad_field, _normalize_name, _read_object_names, _to_float
 
 
@@ -770,9 +774,9 @@ def querysimbad(
                 entry['B-V'] = entry['B'] - entry['V']  # NaN if any magnitude is missing
                 entry['plx'] = _to_float(_get_simbad_field(row, 'plx', candidates))  # mas
             else:
-                warnings.warn(f"Object '{orig}' not found in SIMBAD.", stacklevel=2)
+                warnings.warn(f"Object '{orig}' not found in SIMBAD.", _PanoramaUserWarning, stacklevel=2)
         except Exception as e:
-            warnings.warn(f"SIMBAD query for '{orig}' failed ({e}).", stacklevel=2)  # Non-fatal: the empty template is kept
+            warnings.warn(f"SIMBAD query for '{orig}' failed ({e}).", _PanoramaUserWarning, stacklevel=2)  # Non-fatal: the empty template is kept
 
         results_dict[orig] = entry  # Insertion order = input order
 
@@ -1005,9 +1009,8 @@ def savefig_pkl(
     #
     if isinstance(formats, str):  # Allow a single format given as a string
         formats = (formats,)
-    if not isinstance(formats, (list, tuple)):
-        raise TypeError(f"Image formats 'formats' must be a list or tuple of strings. Got {type(formats).__name__}.")
-    elif len(formats) == 0:
+    formats = _check_instance(formats, "formats", "Image formats", (list, tuple), "a list or tuple of strings")
+    if len(formats) == 0:
         raise ValueError("Image formats 'formats' must contain at least one format. Got an empty sequence.")
     for i, fmt in enumerate(formats):
         _check_string(fmt, f"formats[{i}]", "Image format", allow_empty=True)  # Empty formats are rejected below, with their own message

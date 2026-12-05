@@ -29,11 +29,29 @@ SPAMMS_env/
 
 
 # =============================================================================
+# Development
+# =============================================================================
+# Local development folder, activated with 'panorama.activate_dev()' and
+# deactivated with 'panorama.deactivate_dev()'; its files are copied to
+# 'src/panorama/' once finished
+/Dev/
+
+
+# =============================================================================
 # Tutorials
 # =============================================================================
 # Outputs of the tutorial notebooks (rebuilt at every run); the input data in
 # 'Tutorials/data_and_results/<module>/data/' are tracked
 Tutorials/data_and_results/*/results/
+
+
+# =============================================================================
+# Weather history
+# =============================================================================
+# Readings of the weather stations recorded by the local server of BinarAlt
+# (one '<station>.jsonl' per station and the lock '.recorder.lock'; see
+# '_WeatherRecorder' in obs_support.py), rebuilt while BinarAlt runs
+src/panorama/support/obs/tmp/
 
 
 # =============================================================================

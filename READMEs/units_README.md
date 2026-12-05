@@ -40,7 +40,7 @@
 * **Newtonian log g:** the functions `loggradius2mass`, `spec_luminosity` and `eddington` take the Newtonian log g through the argument `logg_newton`. This gravity is not reduced by rotation or radiation. A fitted (effective) gravity must therefore first be corrected with `logg_correction`, whose output `'logg_newton'` is then passed to these functions.
 * All functions take scalar inputs. Functions with a single result return a `float`. Functions with several results return a `dict` that contains the inputs and the results, given as floats and, for flags, as booleans.
 * All functions validate their inputs before any computation. Non-numeric inputs, including `bool`, raise `TypeError`, and non-finite (`nan`, `inf`) or out-of-range values raise `ValueError`. Error messages name the physical quantity, the argument and its unit (e.g. `Rest wavelength 'wl0' must be positive.`).
-* Warnings (`UserWarning`) flag results that are computed but may be inaccurate. These cases are non-relativistic Doppler shifts with |v| ≥ 1 % of c, Edlén conversions outside 2000–10000 Å and stars beyond the ΩΓ limit in `eddington`.
+* Warnings (`PANORAMA_UserWarning`, a subclass of `UserWarning`) flag results that are computed but may be inaccurate or undefined. These cases are non-relativistic Doppler shifts with |v| ≥ 1 % of c, Edlén conversions outside 2000–10000 Å, an undefined `'v_esc_eff'` in `vescape` (v sin i ≥ v<sub>esc,rad</sub>) and stars beyond the ΩΓ limit in `eddington`.
 
 The treatment of rotation is first order and spherical. It applies a statistical v sin i correction to log g and evaluates the ΩΓ limit at the equator. The full non-spherical geometry with gravity darkening is left for the planned `rot` module.
 
@@ -476,13 +476,13 @@ logg_correction(
                 vsini     : int | float,
                 radius    : int | float,
                 H_frac    : int | float = 0.7,
-                radiative : bool = True
+                radiative : bool = False
     ) -> dict[str, float | bool]
 ```
-Corrects an effective (fitted) gravity for the centrifugal and, optionally, the radiative accelerations to obtain the Newtonian gravity, g<sub>newton</sub> = g<sub>eff</sub> + g<sub>rad</sub> + g<sub>cen</sub>. The accelerations add linearly, so the individual corrections in dex are not additive. The two terms must therefore be compared through `'g_rad'` and `'g_cen'`. Each term can be applied separately. The option `radiative=False` gives only the centrifugal correction, whereas `vsini=0` gives only the radiative correction.
+Corrects an effective (fitted) gravity for the centrifugal and, optionally, the radiative accelerations to obtain the Newtonian gravity, g<sub>newton</sub> = g<sub>eff</sub> + g<sub>rad</sub> + g<sub>cen</sub>. The accelerations add linearly, so the individual corrections in dex are not additive. The two terms must therefore be compared through `'g_rad'` and `'g_cen'`. Each term can be applied separately. The default `radiative=False` gives only the centrifugal correction, whereas `vsini=0` with `radiative=True` gives only the radiative correction.
 
 * **Centrifugal term:** the first-order statistical correction is g<sub>cen</sub> = (v sin i)<sup>2</sup> / R (Herrero et al. 1992; Repolust et al. 2004). Since v sin i ≤ v<sub>eq</sub>, where v<sub>eq</sub> is the equatorial rotational velocity, g<sub>cen</sub> is a lower limit to the equatorial centrifugal acceleration. The correction is ~0.01 dex for slow rotators, but it can reach ~0.1 dex for v sin i ≳ 250 km/s in giants and supergiants.
-* **Radiative term:** the radiative acceleration on free electrons is g<sub>rad</sub> = κ<sub>e</sub> σ T<sub>eff</sub><sup>4</sup> / c, with κ<sub>e</sub> = σ<sub>T</sub> (1 + X) / (2 m<sub>u</sub>) ≈ 0.2003 (1 + X) cm<sup>2</sup> g<sup>−1</sup>, where X is the hydrogen mass fraction. The function `eddington` uses the same expression. The acceleration depends only on T<sub>eff</sub> and X, and it is a lower limit to the total radiative acceleration. **This term must be applied only when `logg_eff` does not already include radiation pressure.** Model atmospheres that include radiation pressure in the hydrostatic equilibrium, e.g. FASTWIND, CMFGEN, TLUSTY or ATLAS, already return a gravity that is Newtonian with respect to radiation. For these models, `radiative=False` must be used. The term is large for hot, luminous stars: g<sub>rad</sub> ≈ 520 cm s<sup>−2</sup> at 30 kK, which corresponds to ≈ +0.18 dex at log g = 3.0.
+* **Radiative term:** the radiative acceleration on free electrons is g<sub>rad</sub> = κ<sub>e</sub> σ T<sub>eff</sub><sup>4</sup> / c, with κ<sub>e</sub> = σ<sub>T</sub> (1 + X) / (2 m<sub>u</sub>) ≈ 0.2003 (1 + X) cm<sup>2</sup> g<sup>−1</sup>, where X is the hydrogen mass fraction. The function `eddington` uses the same expression. The acceleration depends only on T<sub>eff</sub> and X, and it is a lower limit to the total radiative acceleration. **This term must be applied only when `logg_eff` does not already include radiation pressure.** Model atmospheres that include radiation pressure in the hydrostatic equilibrium, e.g. FASTWIND, CMFGEN, TLUSTY or ATLAS, already return a gravity that is Newtonian with respect to radiation. For this reason, the default is `radiative=False`, and `radiative=True` must be set explicitly only for effective gravities. The term is large for hot, luminous stars: g<sub>rad</sub> ≈ 520 cm s<sup>−2</sup> at 30 kK, which corresponds to ≈ +0.18 dex at log g = 3.0.
 
 The output `'logg_newton'` is the input of `loggradius2mass`, `spec_luminosity` and `eddington`. If `eddington` is called with the same `vsini`, it returns g<sub>eff</sub> = 10<sup>log g<sub>eff</sub></sup> when `radiative=True`, or 10<sup>log g<sub>eff</sub></sup> − g<sub>rad</sub> when `radiative=False`.
 
@@ -492,10 +492,10 @@ The output `'logg_newton'` is the input of `loggradius2mass`, `spec_luminosity` 
 |---|---|---|---|
 | `logg_eff` | `int \| float` | — | Effective (fitted) surface gravity, log<sub>10</sub>(g / [cm s<sup>−2</sup>]). |
 | `teff` | `int \| float` | — | Effective temperature [K]; must be positive (used only for the radiative term). |
-| `vsini` | `int \| float` | — | Projected rotational velocity [km/s]; must be non-negative (0 for the radiative correction only). |
+| `vsini` | `int \| float` | — | Projected rotational velocity [km/s]; must be non-negative (0, with `radiative=True`, for the radiative correction only). |
 | `radius` | `int \| float` | — | Stellar radius [R<sub>☉</sub>]; must be positive. |
 | `H_frac` | `int \| float` | `0.7` | Hydrogen mass fraction X [dimensionless], in [0, 1] (used only for the radiative term). |
-| `radiative` | `bool` | `True` | If `True`, the radiative term is also applied; `False` for FASTWIND, CMFGEN, TLUSTY or ATLAS gravities (centrifugal correction only). |
+| `radiative` | `bool` | `False` | If `False`, only the centrifugal correction is applied, as required for FASTWIND, CMFGEN, TLUSTY or ATLAS gravities; if `True`, the radiative term is also applied (effective gravities only). |
 
 **Returns:**
 
@@ -676,6 +676,7 @@ The argument `logg_newton` must be the **Newtonian** gravity. A fitted gravity i
 |---|---|
 | `src/panorama/units.py` | Public functions, grouped in three sections: `WAVELENGTH`, `VELOCITY`, `STELLAR PARAMETERS`. |
 | `src/panorama/support/units/units_support.py` | `VALIDATION`: validation of real-valued, integer and boolean inputs (`_check_real`, `_check_integer` and `_check_bool`: type, finiteness and range, with the physical quantity and unit in the error message), shared by every function of the module and reused by `panorama.obs` (exposure times, signal-to-noise ratios, periods and phases), `panorama.spec` (wavelength limits and sample regions) and `panorama.prismas`. Validation of strings (`_check_string`: type and non-emptiness) and of objects of a given class, e.g. dictionaries and matplotlib figures (`_check_instance`), reused by every other module. `ACCELERATIONS`: `_logg2g` (log g → g in cm s<sup>−2</sup>, with an overflow check; used by `loggradius2mass`, `logg_correction` and `eddington`), `_electron_opacity` (κ<sub>e</sub> = σ<sub>T</sub> (1 + X) / (2 m<sub>u</sub>) ≈ 0.2003 (1 + X) cm<sup>2</sup> g<sup>−1</sup>), `_radiative_acceleration` (g<sub>rad</sub> = κ<sub>e</sub> σ T<sub>eff</sub><sup>4</sup> / c) and `_centrifugal_acceleration` (g<sub>cen</sub> = (v sin i)<sup>2</sup> / R), shared by `logg_correction` and `eddington` so that both always use the same expressions. `REFRACTION`: `_edlen_refractive_index` (Edlén 1966 refractive index of standard air), shared by `vac2air` and `air2vac`. |
+| `src/panorama/support/package/package_style.py` | Terminal style shared by the whole package (see [Section 2.18 of the conventions](conventions_README.md#218-terminal-output)): category of the warnings of PANORAMA (`_PanoramaUserWarning`), displayed as `PANORAMA_UserWarning` and in color by the hooks that the package `__init__.py` installs. |
 
 ---
 <br>

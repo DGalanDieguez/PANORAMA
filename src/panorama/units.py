@@ -45,13 +45,13 @@ def wl2kmps(
     Parameters
     ----------
         dwl : int | float
-            Wavelength shift Δλ = λ_obs - λ0 between the observed and the rest
+            Wavelength shift Δλ = λ_obs - λ_0 between the observed and the rest
             wavelengths, in Angstroms. Positive values correspond to redshifts,
-            i.e. to a receding source. The shift must satisfy -λ0 < Δλ < λ0,
+            i.e. to a receding source. The shift must satisfy -λ_0 < Δλ < λ_0,
             which ensures a positive observed wavelength and |v| < c.
 
         wl0 : int | float
-            Rest wavelength λ0, in Angstroms, which is the reference for the
+            Rest wavelength λ_0, in Angstroms, which is the reference for the
             shift. It must be positive.
 
     -------
@@ -76,15 +76,15 @@ def wl2kmps(
     -----
         - The conversion uses the first-order (non-relativistic) Doppler
           formula:
-                v = (Δλ / λ0) * c
+                v = (Δλ / λ_0) * c
           where c = 299792.458 km/s is the speed of light.
 
         - The relative error of this approximation grows as ~β/2, where
           β = v/c. Therefore, a warning is issued when |v| >= 1% of c, and
-          'wl2kmps_rel' should be used in this regime. Shifts with |Δλ| >= λ0
+          'wl2kmps_rel' should be used in this regime. Shifts with |Δλ| >= λ_0
           imply |v| >= c and are rejected.
 
-        - Δλ and λ0 must refer to the same medium, either both in air or
+        - Δλ and λ_0 must refer to the same medium, either both in air or
           both in vacuum (see 'air2vac' and 'vac2air').
 
         - The inverse conversion is 'kmps2wl'.
@@ -97,6 +97,7 @@ def wl2kmps(
 
 
     # ##### PANORAMA #####
+    from .support.package.package_style import _PanoramaUserWarning
     from .support.units.units_support import _check_real
 
 
@@ -122,6 +123,7 @@ def wl2kmps(
                       f"Computed radial velocity {dkmps} km/s "
                       "is >= 1% of the speed of light. Consider using "
                       "the relativistic conversion ('wl2kmps_rel').",
+                      _PanoramaUserWarning,
                       stacklevel=2  # Point the warning to the caller
                      )
 
@@ -148,14 +150,14 @@ def kmps2wl(
             receding source (redshift). The velocity must satisfy |v| < c.
 
         wl0 : int | float
-            Rest wavelength λ0, in Angstroms, which is the reference for the
+            Rest wavelength λ_0, in Angstroms, which is the reference for the
             shift. It must be positive.
 
     -------
     Returns
     -------
         dwl : float
-            Wavelength shift Δλ = λ_obs - λ0 between the observed and the rest
+            Wavelength shift Δλ = λ_obs - λ_0 between the observed and the rest
             wavelengths, in Angstroms.
 
     ------
@@ -172,7 +174,7 @@ def kmps2wl(
     -----
         - The conversion uses the first-order (non-relativistic) Doppler
           formula:
-                Δλ = (v / c) * λ0
+                Δλ = (v / c) * λ_0
           where c = 299792.458 km/s is the speed of light.
 
         - A warning is issued when |v| >= 1% of c. In this regime,
@@ -192,6 +194,7 @@ def kmps2wl(
 
 
     # ##### PANORAMA #####
+    from .support.package.package_style import _PanoramaUserWarning
     from .support.units.units_support import _check_real
 
 
@@ -209,6 +212,7 @@ def kmps2wl(
                       f"Radial velocity 'dkmps' = {dkmps} km/s "
                       "is >= 1% of the speed of light. Consider "
                       "using the relativistic conversion ('kmps2wl_rel').",
+                      _PanoramaUserWarning,
                       stacklevel=2  # Point the warning to the caller
                      )
 
@@ -235,13 +239,13 @@ def wl2kmps_rel(
     Parameters
     ----------
         dwl : int | float
-            Wavelength shift Δλ = λ_obs - λ0 between the observed and the rest
+            Wavelength shift Δλ = λ_obs - λ_0 between the observed and the rest
             wavelengths, in Angstroms. Positive values correspond to redshifts,
-            i.e. to a receding source. The observed wavelength λ_obs = λ0 + Δλ
+            i.e. to a receding source. The observed wavelength λ_obs = λ_0 + Δλ
             must be positive.
 
         wl0 : int | float
-            Rest wavelength λ0, in Angstroms, which is the reference for the
+            Rest wavelength λ_0, in Angstroms, which is the reference for the
             shift. It must be positive.
 
     -------
@@ -259,14 +263,14 @@ def wl2kmps_rel(
 
         ValueError
             If any input is not finite, 'wl0' is not positive, the observed
-            wavelength λ0 + Δλ is not positive, or the shift implies
+            wavelength λ_0 + Δλ is not positive, or the shift implies
             |β| >= 1 in floating-point arithmetic.
 
     -----
     Notes
     -----
         - The conversion uses the special-relativistic Doppler formula for
-          purely radial motion. With the redshift z = Δλ / λ0, the formula
+          purely radial motion. With the redshift z = Δλ / λ_0, the formula
           gives:
                 β = ((1 + z)^2 - 1) / ((1 + z)^2 + 1)
           where β = v / c, i.e. the velocity is v = β * c.
@@ -339,14 +343,14 @@ def kmps2wl_rel(
             receding source (redshift). The velocity must satisfy |v| < c.
 
         wl0 : int | float
-            Rest wavelength λ0, in Angstroms, which is the reference for the
+            Rest wavelength λ_0, in Angstroms, which is the reference for the
             shift. It must be positive.
 
     -------
     Returns
     -------
         dwl : float
-            Wavelength shift Δλ = λ_obs - λ0 between the observed and the rest
+            Wavelength shift Δλ = λ_obs - λ_0 between the observed and the rest
             wavelengths, in Angstroms.
 
     ------
@@ -366,7 +370,7 @@ def kmps2wl_rel(
                 z = sqrt((1 + β) / (1 - β)) - 1
           where β = v / c.
 
-        - The wavelength shift is then Δλ = z * λ0.
+        - The wavelength shift is then Δλ = z * λ_0.
 
         - This function is the exact inverse of 'wl2kmps_rel' and reduces to
           'kmps2wl' for |v| << c.
@@ -468,6 +472,7 @@ def vac2air(
 
 
     # ##### PANORAMA #####
+    from .support.package.package_style import _PanoramaUserWarning
     from .support.units.units_support import _check_real, _edlen_refractive_index
 
 
@@ -481,6 +486,7 @@ def vac2air(
         warnings.warn(
                       f"Vacuum wavelength 'wl_vac' = {wl_vac} Å is outside "
                       "the range 2000-10000 Å; the conversion may be inaccurate.",
+                      _PanoramaUserWarning,
                       stacklevel=2  # Point the warning to the caller
                      )
 
@@ -558,6 +564,7 @@ def air2vac(
 
 
     # ##### PANORAMA #####
+    from .support.package.package_style import _PanoramaUserWarning
     from .support.units.units_support import _check_real, _edlen_refractive_index
 
 
@@ -571,6 +578,7 @@ def air2vac(
         warnings.warn(
                       f"Air wavelength 'wl_air' = {wl_air} Å is outside "
                       "the range 2000-10000 Å; the conversion may be inaccurate.",
+                      _PanoramaUserWarning,
                       stacklevel=2  # Point the warning to the caller
                      )
 
@@ -796,7 +804,7 @@ def vthermal(
           assuming that both motions have Gaussian velocity distributions:
                 v_D = sqrt(v_th^2 + ξ^2)
 
-        - The Doppler width of a line is Δλ_D = (v_D / c) * λ0, which follows
+        - The Doppler width of a line is Δλ_D = (v_D / c) * λ_0, which follows
           from 'kmps2wl'. The corresponding Gaussian FWHM is
           2 * sqrt(ln 2) * Δλ_D.
 
@@ -945,10 +953,10 @@ def vescape(
 
             - Rotation-corrected escape velocity, based on the projected
               rotational velocity:
-                v_esc_cen = sqrt(v_esc**2 - (v sin i)**2)
+                v_esc_cen = sqrt(v_esc^2 - (v sin i)^2)
 
             - Combined radiation- and rotation-corrected escape velocity:
-                v_esc_eff = sqrt(v_esc_rad**2 - (v sin i)**2)
+                v_esc_eff = sqrt(v_esc_rad^2 - (v sin i)^2)
 
             - If v sin i >= v_esc_rad, radiation and rotation together
               exceed gravity and v_esc_eff is undefined. A warning is then
@@ -982,6 +990,7 @@ def vescape(
 
 
     # ##### PANORAMA #####
+    from .support.package.package_style import _PanoramaUserWarning
     from .support.units.units_support import _check_real
 
 
@@ -1032,6 +1041,7 @@ def vescape(
         warnings.warn(
                       f"Projected rotational velocity 'vsini' = {vsini} km/s is not smaller than the "
                       f"radiation-corrected escape velocity ({v_esc_rad.value:.2f} km/s); 'v_esc_eff' is undefined and set to NaN.",
+                      _PanoramaUserWarning,
                       stacklevel=2  # Point the warning to the caller
                      )
         v_esc_eff = np.nan * u.km / u.s
@@ -1090,11 +1100,11 @@ def teffradius2logL(
     Notes
     -----
         - The luminosity follows from the Stefan-Boltzmann law:
-                L = 4 * π * R^2 * σ * Teff^4
+                L = 4 * π * R^2 * σ * T_eff^4
           where σ is the Stefan-Boltzmann constant.
 
         - L☉ is the IAU 2015 nominal solar luminosity, 3.828e26 W. Together
-          with the nominal R☉, it implies Teff☉ ≈ 5772 K.
+          with the nominal R☉, it implies T_eff,☉ ≈ 5772 K.
 
         - The inverse function is 'logLteff2radius'.
     """
@@ -1164,10 +1174,10 @@ def logLteff2radius(
     Notes
     -----
         - The Stefan-Boltzmann law, solved for the radius, gives:
-                R = sqrt(L / (4 * π * σ * Teff^4))
-          i.e. R / R☉ = sqrt(L / L☉) * (Teff☉ / Teff)^2.
+                R = sqrt(L / (4 * π * σ * T_eff^4))
+          i.e. R / R☉ = sqrt(L / L☉) * (T_eff,☉ / T_eff)^2.
 
-        - A typical application derives R from a spectroscopic Teff and a
+        - A typical application derives R from a spectroscopic T_eff and a
           photometric luminosity, e.g. one based on a Gaia distance and a
           bolometric correction.
 
@@ -1237,7 +1247,7 @@ def loggradius2mass(
             If any input is not a real number.
 
         ValueError
-            If any input is not finite, 10**logg_newton overflows, or
+            If any input is not finite, 10^logg_newton overflows, or
             'radius' is not positive.
 
     -----
@@ -1246,8 +1256,8 @@ def loggradius2mass(
         - The definition of the Newtonian surface gravity, solved for the mass,
           gives:
                 M = g * R^2 / G
-          i.e. M / M☉ = 10^(log g - log g☉) * (R / R☉)^2, with
-          log g☉ ≈ 4.438.
+          i.e. M / M☉ = 10^(log g - log g_☉) * (R / R☉)^2, with
+          log g_☉ ≈ 4.438.
 
         - 'logg_newton' must be the Newtonian gravity. In rotating stars, the
           fitted gravity is reduced by the centrifugal acceleration. It is also
@@ -1305,7 +1315,7 @@ def logg_correction(
                     vsini     : int | float,
                     radius    : int | float,
                     H_frac    : int | float = 0.7,
-                    radiative : bool = True
+                    radiative : bool = False
     ) -> dict[str, float | bool]:
     """
     Correct an effective surface gravity for the centrifugal and (optionally) the radiative accelerations to obtain the Newtonian gravity.
@@ -1325,7 +1335,8 @@ def logg_correction(
 
         vsini : int | float
             Projected rotational velocity in km/s. It must be non-negative. A
-            value of 0 restricts the correction to the radiative term.
+            value of 0, with 'radiative=True', restricts the correction to the
+            radiative term.
 
         radius : int | float
             Stellar radius in solar radii. It must be positive.
@@ -1335,11 +1346,12 @@ def logg_correction(
             term. Default is 0.7 (approximately solar).
 
         radiative : bool, optional
-            If True, the radiative acceleration on free electrons is also
-            added. If False, only the centrifugal correction is applied. The
-            latter option is required for gravities fitted with model
-            atmospheres that include radiation pressure, e.g. FASTWIND, CMFGEN,
-            TLUSTY or ATLAS (see Notes 3). Default is True.
+            If False, only the centrifugal correction is applied, as required
+            for gravities fitted with model atmospheres that include radiation
+            pressure, e.g. FASTWIND, CMFGEN, TLUSTY or ATLAS. If True, the
+            radiative acceleration on free electrons is also added, which is
+            required only for gravities that do not include the radiative
+            support (see Notes 3). Default is False.
 
     -------
     Returns
@@ -1366,11 +1378,11 @@ def logg_correction(
                     True if the radiative term is applied (input value).
 
                 - 'g_eff' : float
-                    Effective surface gravity, 10**logg_eff, in cm/s^2.
+                    Effective surface gravity, 10^logg_eff, in cm/s^2.
 
                 - 'g_rad' : float
                     Radiative acceleration on free electrons applied in the
-                    correction, κ_e * σ * Teff^4 / c, in cm/s^2. It is 0 if
+                    correction, κ_e * σ * T_eff^4 / c, in cm/s^2. It is 0 if
                     'radiative' is False.
 
                 - 'logg_rad' : float
@@ -1422,9 +1434,10 @@ def logg_correction(
               compared through 'g_rad' and 'g_cen', or through 'logg_rad' and
               'logg_cen'.
 
-            - Each term can be applied separately. The option 'radiative=False'
-              gives only the centrifugal correction, whereas 'vsini=0' gives
-              only the radiative correction.
+            - Each term can be applied separately. The default
+              'radiative=False' gives only the centrifugal correction, whereas
+              'vsini=0' with 'radiative=True' gives only the radiative
+              correction.
 
         2. CENTRIFUGAL TERM
             - Plane-parallel model atmospheres fitted to a rotating star yield
@@ -1442,9 +1455,9 @@ def logg_correction(
         3. RADIATIVE TERM
             - For Thomson scattering in a fully ionized H/He plasma, the
               radiative acceleration on free electrons is:
-                    g_rad = κ_e * σ * Teff^4 / c,   κ_e = σ_T / (2 * m_u) * (1 + X) ≈ 0.2003 * (1 + X) cm^2/g
+                    g_rad = κ_e * σ * T_eff^4 / c,   κ_e = σ_T / (2 * m_u) * (1 + X) ≈ 0.2003 * (1 + X) cm^2/g
               where σ is the Stefan-Boltzmann constant and c is the speed of
-              light. The acceleration depends only on Teff and X, not on the
+              light. The acceleration depends only on T_eff and X, not on the
               mass or the radius. It is a lower limit to the total radiative
               acceleration because line and bound-free opacities are neglected.
 
@@ -1456,10 +1469,11 @@ def logg_correction(
             - Model atmospheres that include radiation pressure in the
               hydrostatic equilibrium, e.g. FASTWIND, CMFGEN, TLUSTY or ATLAS,
               return a gravity that is already Newtonian with respect to
-              radiation. A further correction would count g_rad twice, so
-              'radiative=False' must be used for these models.
+              radiation. A further correction would count g_rad twice.
+              Therefore, the default is 'radiative=False', and 'radiative=True'
+              must be set explicitly only for effective gravities.
 
-            - The term is large for hot, luminous stars. At Teff = 30 kK,
+            - The term is large for hot, luminous stars. At T_eff = 30 kK,
               g_rad ≈ 520 cm/s^2, which corresponds to a correction of
               ≈ +0.18 dex at log g = 3.0.
 
@@ -1470,8 +1484,8 @@ def logg_correction(
 
             - When 'logg_newton' is passed to 'eddington' with the same 'vsini'
               and 'H_frac', the result depends on 'radiative'. If 'radiative'
-              is True, 'eddington' recovers g_eff = 10**logg_eff. If
-              'radiative' is False, 'eddington' returns 10**logg_eff - g_rad,
+              is True, 'eddington' recovers g_eff = 10^logg_eff. If
+              'radiative' is False, 'eddington' returns 10^logg_eff - g_rad,
               i.e. the effective gravity that includes the radiative support
               already accounted for by the model atmosphere.
 
@@ -1563,7 +1577,7 @@ def spec_luminosity(
                     logg_newton : int | float
     ) -> float:
     """
-    Compute the spectroscopic luminosity ℒ = Teff^4 / g in solar units.
+    Compute the spectroscopic luminosity ℒ = T_eff^4 / g in solar units.
 
     ----------
     Parameters
@@ -1597,17 +1611,18 @@ def spec_luminosity(
     Notes
     -----
         - The spectroscopic luminosity is defined as (Langer & Kudritzki 2014):
-                ℒ = Teff^4 / g  ∝  L / M
+                ℒ = T_eff^4 / g  ∝  L / M
           ℒ therefore depends only on spectroscopic quantities, and it is
           independent of the distance and the extinction.
 
         - In solar units, the definition becomes:
-                log(ℒ / ℒ☉) = 4 * log(Teff) - log(g_newton) - [4 * log(Teff☉) - log(g☉)]
-          where Teff☉ ≈ 5772 K and log g☉ ≈ 4.438 are derived from the IAU 2015
-          nominal solar values. Thus, log ℒ☉ ≈ 10.61, with ℒ in K^4 cm^-1 s^2.
+                log(ℒ / ℒ☉) = 4 * log(T_eff) - log(g_newton) - [4 * log(T_eff,☉) - log(g_☉)]
+          where T_eff,☉ ≈ 5772 K and log g_☉ ≈ 4.438 are derived from the IAU
+          2015 nominal solar values. Thus, log ℒ☉ ≈ 10.61, with ℒ in
+          K^4 cm^-1 s^2.
 
         - ℒ is proportional to the electron-scattering Eddington factor:
-                Γ_e = κ_e * σ * Teff^4 / (c * g)  ∝  ℒ
+                Γ_e = κ_e * σ * T_eff^4 / (c * g)  ∝  ℒ
           Thus, Γ_e = 1 corresponds to a fixed value of ℒ, log(ℒ / ℒ☉) ≈ 4.6
           for X = 0.7. In addition, ℒ is the vertical axis of the spectroscopic
           Hertzsprung-Russell diagram (sHRD).
@@ -1685,12 +1700,12 @@ def logL2Mbol(
     Notes
     -----
         - The conversion uses the IAU 2015 Resolution B2 zero point,
-          Mbol☉ = 4.74 mag:
-                Mbol = 4.74 - 2.5 * log(L / L☉)
+          M_bol,☉ = 4.74 mag:
+                M_bol = 4.74 - 2.5 * log(L / L☉)
 
         - The absolute bolometric magnitude is related to the absolute visual
           magnitude M_V through the bolometric correction BC_V,
-          Mbol = M_V + BC_V.
+          M_bol = M_V + BC_V.
 
         - The inverse conversion is 'Mbol2logL'.
 
@@ -1752,8 +1767,8 @@ def Mbol2logL(
     Notes
     -----
         - The conversion uses the IAU 2015 Resolution B2 zero point,
-          Mbol☉ = 4.74 mag:
-                log(L / L☉) = (4.74 - Mbol) / 2.5
+          M_bol,☉ = 4.74 mag:
+                log(L / L☉) = (4.74 - M_bol) / 2.5
 
         - The inverse conversion is 'logL2Mbol'.
 
@@ -1861,7 +1876,7 @@ def eddington(
                     (dimensionless).
 
                 - 'g_newton' : float
-                    Newtonian gravity, 10**logg_newton, in cm/s^2.
+                    Newtonian gravity, 10^logg_newton, in cm/s^2.
 
                 - 'g_cen' : float
                     Centrifugal acceleration (v sin i)^2 / R, in cm/s^2. It is
@@ -1902,7 +1917,7 @@ def eddington(
             If any input is not a real number ('mass' may also be None).
 
         ValueError
-            If any input is not finite, 10**logg_newton overflows, 'teff',
+            If any input is not finite, 10^logg_newton overflows, 'teff',
             'radius' or 'mass' is not positive, 'H_frac' is outside [0, 1], or
             'vsini' is negative.
 
@@ -1932,7 +1947,7 @@ def eddington(
                     L_edd = 4 * π * G * M * c / κ_e
 
             - The bolometric luminosity follows from the Stefan-Boltzmann law:
-                    L_bol = 4 * π * R^2 * σ * Teff^4
+                    L_bol = 4 * π * R^2 * σ * T_eff^4
 
         4. ACCELERATIONS
             - The Newtonian gravity is:
@@ -1940,7 +1955,7 @@ def eddington(
 
             - The radiative acceleration on free electrons uses the same
               expression as 'logg_correction':
-                    g_rad = κ_e * σ * Teff^4 / c
+                    g_rad = κ_e * σ * T_eff^4 / c
 
             - The centrifugal acceleration uses the same expression as
               'logg_correction':
@@ -2010,6 +2025,7 @@ def eddington(
 
 
     # ##### PANORAMA #####
+    from .support.package.package_style import _PanoramaUserWarning
     from .support.units.units_support import _centrifugal_acceleration, _check_real, _electron_opacity, _logg2g, _radiative_acceleration
 
 
@@ -2070,7 +2086,7 @@ def eddington(
 
     # ##########  MASS  ##########
     if mass is None:
-        mass = loggradius2mass(logg_newton, radius.value)* u.Msun  # Spectroscopic mass: M = g * R^2 / G
+        mass = loggradius2mass(logg_newton, radius.value) * u.Msun  # Spectroscopic mass: M = g * R^2 / G
     else:
         mass = mass * u.Msun  # Given mass (e.g. evolutionary)
 
@@ -2097,6 +2113,7 @@ def eddington(
         warnings.warn(
                       f"Effective gravity g_eff = {g_eff.value:.3e} cm/s^2 is non-positive. "
                       "The star is beyond the ΩΓ limit; 'logg_eff' is undefined and set to NaN.",
+                      _PanoramaUserWarning,
                       stacklevel=2  # Point the warning to the caller
                      )
         logg_eff = np.nan

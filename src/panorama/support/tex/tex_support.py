@@ -362,6 +362,10 @@ def _read_cited_keys(
           citation commands. A command with several keys, e.g. the
           \\citation{a,b} produced by \\cite{a,b}, gives one key per name.
 
+        - The file is read as UTF-8. Characters that are not valid UTF-8
+          (e.g. in a latin-1 file) are replaced, because only the ASCII
+          citation keys are read.
+
         - This function is shared by 'nobib' and 'missingbib', so that both
           read the citations in the same way.
     """
@@ -377,7 +381,7 @@ def _read_cited_keys(
 
     # ####################  COMPUTATION  ####################
     # ##########  READ  ##########
-    with open(aux_file, "r", encoding="utf-8") as f:
+    with open(aux_file, "r", encoding="utf-8", errors="replace") as f:  # Non-UTF-8 characters (e.g. latin-1) cannot occur in the keys
         aux_content = f.read()  # Whole file as a single string
 
 
@@ -416,8 +420,9 @@ def _read_bib_entries(
         entries : list[tuple[str, str]]
             List of the bibliography entries, in the order of the file. Each
             element is a tuple (key, text), where 'key' is the citation key and
-            'text' is the whole entry, from '@type{' to the start of the next
-            block. Keys defined several times appear once per definition.
+            'text' is the whole entry, from '@type{' (or '@type(') to the
+            start of the next block. Keys defined several times appear once
+            per definition.
 
     ------
     Raises
@@ -437,9 +442,14 @@ def _read_bib_entries(
     -----
     Notes
     -----
-        - The file is split at every '@type{' block. The @string, @comment and
-          @preamble blocks, and any text between entries, are skipped because
-          they are not bibliography entries.
+        - The file is split at every '@type{' or '@type(' block, the two
+          delimiters accepted by BibTeX. The @string, @comment and @preamble
+          blocks, and any text between entries, are skipped because they are
+          not bibliography entries.
+
+        - The file is read as UTF-8. Characters that are not valid UTF-8
+          (e.g. accented letters of a latin-1 file) are replaced, because only
+          the ASCII keys and DOIs are read.
 
         - This function is shared by 'nobib', 'missingbib' and 'dupbib', so
           that the three functions recognize the same entries and keys.
@@ -456,14 +466,14 @@ def _read_bib_entries(
 
     # ####################  COMPUTATION  ####################
     # ##########  READ  ##########
-    with open(bib_file, "r", encoding="utf-8") as f:
+    with open(bib_file, "r", encoding="utf-8", errors="replace") as f:  # Non-UTF-8 characters (e.g. latin-1 titles) do not affect keys and DOIs
         bib_content = f.read()
 
 
     # ##########  SPLIT ENTRIES  ##########
     entries = []
-    for block in re.split(r"(?=@\w+\s*{)", bib_content):  # One block per '@type{'
-        key_match = re.match(r"@(?!string\b|comment\b|preamble\b)\w+\s*{\s*([^,\s]+)\s*,", block, flags=re.IGNORECASE)
+    for block in re.split(r"(?=@\w+\s*[{(])", bib_content):  # One block per '@type{' or '@type('
+        key_match = re.match(r"@(?!string\b|comment\b|preamble\b)\w+\s*[{(]\s*([^,\s]+)\s*,", block, flags=re.IGNORECASE)
         if key_match is not None:  # Not a bibliography entry otherwise (@string, @comment, text between entries...)
             entries.append((key_match.group(1), block))
 
@@ -535,7 +545,6 @@ def _read_object_names(
     # ####################  MODULES & PACKAGES  ####################
     # ##### PYTHON #####
     import os
-    from pathlib import Path
 
 
     # ##### PANORAMA #####
@@ -544,14 +553,8 @@ def _read_object_names(
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if isinstance(input_file, (str, os.PathLike)):
-        input_file = Path(input_file)
-        if not input_file.exists():
-            raise FileNotFoundError(f"Input file not found: '{input_file}'.")
-        elif not input_file.is_file():
-            raise IsADirectoryError(f"Expected an input file but found a directory: '{input_file}'.")
-        elif not os.access(input_file, os.R_OK):
-            raise PermissionError(f"Permission denied to read input file: '{input_file}'.")
+    if isinstance(input_file, (str, os.PathLike)):  # Branch on the accepted type: path or list
+        input_file = _check_input_file(input_file, "input_file", "Object list file", "file of object names")
     elif isinstance(input_file, list):
         if len(input_file) == 0:
             raise ValueError("Object list 'input_file' must contain at least one object name. Got an empty list.")
@@ -715,8 +718,7 @@ def _get_simbad_field(
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(row, Row):
-        raise TypeError(f"SIMBAD result row 'row' must be an astropy.table.Row. Got {type(row).__name__}.")
+    row = _check_instance(row, "row", "SIMBAD result row", Row, "an astropy.table.Row")
     #
     candidates = _check_instance(candidates, "candidates", "SIMBAD column lookup", dict, "a dictionary of tuples of column names")
     for key, names in candidates.items():

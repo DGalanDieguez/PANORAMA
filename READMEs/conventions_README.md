@@ -11,6 +11,7 @@
 
 ## Table of Contents
 - [1. Adding a Module](#1-adding-a-module)
+  - [1.1. Development Folder](#11-development-folder)
 - [2. Code Conventions](#2-code-conventions)
   - [2.1. Language](#21-language)
   - [2.2. Public vs. Internal Code](#22-public-vs-internal-code)
@@ -29,6 +30,7 @@
   - [2.15. Tutorials](#215-tutorials)
   - [2.16. Writing Style](#216-writing-style)
   - [2.17. Checks](#217-checks)
+  - [2.18. Terminal Output](#218-terminal-output)
 
 ---
 <br>
@@ -42,6 +44,26 @@
 6. Add the tutorial notebook `Tutorials/<module>_tutorial.ipynb`, with its input data in `Tutorials/data_and_results/<module>/data/` and its outputs in `Tutorials/data_and_results/<module>/results/` (see [Section 2.15](#215-tutorials)), and a row to the tutorial table of [Section 6 of the main README](../README.md#6-tutorials).
 
 Function names must be unique across modules, because all modules share the `panorama` namespace. Otherwise, a warning is issued on import. Modules whose names start with an underscore are not exposed.
+
+<br>
+
+### 1.1. Development Folder
+New code and changes to existing code can be developed in the local folder `Dev/`, at the root of the repository, before they are copied to `src/panorama/`. The folder is not tracked by git (`.gitignore`), and PANORAMA ignores it until `panorama.activate_dev()` is called.
+
+* **Layout.** `Dev/` has the same layout as `src/panorama/`, but it contains only the files under development. A file of `Dev/` replaces the whole file of `src/panorama/` with the same relative path (e.g. `Dev/spec.py` replaces `src/panorama/spec.py`, and `Dev/support/spec/spec_support.py` replaces `src/panorama/support/spec/spec_support.py`). Files absent from `Dev/` are imported from `src/panorama/`.
+* **Imports.** The relative imports of `Dev/` are identical to those of `src/panorama/` (e.g. `from .support.units.units_support import _check_real`). New modules and new `support/<module>/` folders need no `__init__.py`, and the files `__init__.py` of `Dev/` are ignored. The files of `Dev/support/package/` are ignored with a warning, because the package infrastructure is installed once, when PANORAMA is imported.
+* **Activation.** The folder is activated right after the import of the package:
+
+  ```python
+  import panorama
+  panorama.activate_dev()            # Default: Dev/ at the root of the repository (editable installation)
+  from panorama import <function>    # Version of Dev/ if its module is there, of src/panorama/ otherwise
+  panorama.deactivate_dev()          # Back to src/panorama/ only, without restarting the session
+  ```
+
+  `activate_dev` prints the new and modified modules, and `panorama.functions()` also lists the functions of `Dev/`. A top-level file of `Dev/` that raises an error when it is imported is reported with a warning and skipped: a new module is not added, and a modified module keeps its former version. Files whose names start with an underscore (e.g. `Dev/_draft.py`) are never imported, so that they can hold drafts. Names imported before the call keep pointing to `src/panorama/`. A second call reloads the files edited after the first one, and another folder is activated with `panorama.activate_dev(dev_dir)`. `deactivate_dev` unloads the modules of `Dev/` and rebuilds the namespace, so that PANORAMA uses only `src/panorama/` again; the names imported while the folder was active must then be imported again. Restarting the Python session (or the Jupyter kernel) also deactivates the folder.
+* **Promotion.** Once the development of a new module or the modification of an existing one is complete, the developer must manually copy the final file(s), without modification, to the corresponding relative path under `src/panorama/` (e.g. `Dev/support/spec/spec_support.py` to `src/panorama/support/spec/spec_support.py`). After copying, the corresponding file(s) must be deleted from `Dev/`. This is essential because, as long as a copy remains in `Dev/`, it will overwrite the corresponding file in `src/panorama/` whenever the `Dev/` folder is activated. If a new `support/<module>/` folder is introduced, its `__init__.py` must also be created in `src/panorama/`. Finally, update the relevant READMEs and the tutorial, following the same procedure as for any other code change.
+* **Limitations.** The files of `Dev/` lie outside the package directory. Therefore, the last line of the tracebacks of their errors is not colored, and their warnings point to the line of `Dev/` that issues them (see [Section 2.18](#218-terminal-output)).
 
 ---
 <br>
@@ -61,7 +83,7 @@ The following conventions are mandatory for every function: public functions, in
 * Outside the API, only three kinds of names carry no underscore. These are Python special methods (`__init__`, `__call__`, ...), methods that override a method of an external base class and are called by name by the library, and names required by external tools (e.g. pytest `test_*` functions). Examples of such overriding methods are `do_GET` and `log_message` of `http.server.BaseHTTPRequestHandler`, which are marked with a comment such as `# Overrides BaseHTTPRequestHandler.do_GET; name fixed by the library`. A double leading underscore (`__name`) is never used outside special methods, because it triggers Python's name mangling.
 * Renaming a private function or method to follow this rule does not change the public API. However, every call in the package, including those in other `support/` files, and the *Internal Structure* table of the README must be updated. Tutorials and the usage sections of the READMEs, which are all sections except *Internal Structure*, never call private functions, classes or methods. These names appear only in the *Internal Structure* table.
 * Everything under `support/` is internal and may change without notice.
-* **Helpers always live in `support/`.** The files of `src/panorama/` (the public modules, e.g. `tex.py`, `spec.py`, and the package `__init__.py`) define only public functions. They contain no private (`_name`) function or class, no nested function and no class inside a function. Every helper is a module-level function of `src/panorama/support/<module>/<module>_support.py`, or a private class when it needs shared state or callbacks. The helper is imported in the `PANORAMA` sub-subsection of `MODULES & PACKAGES` of the function that uses it. The values that a former nested function captured from its enclosing function are passed as explicit arguments. The private helpers of the package `__init__.py` live in `src/panorama/support/package/package_support.py`. Nested functions are allowed only inside the functions and methods of `support/`, for logic that makes no sense outside them. In the public modules, `lambda` is allowed only as the argument of a trivial one-expression call (e.g. `key=lambda row: row['ra']`), and it is never assigned to a name.
+* **Helpers always live in `support/`.** The files of `src/panorama/` (the public modules, e.g. `tex.py`, `spec.py`, and the package `__init__.py`) define only public functions. They contain no private (`_name`) function or class, no nested function and no class inside a function. Every helper is a module-level function of `src/panorama/support/<module>/<module>_support.py`, or a private class when it needs shared state or callbacks. The helper is imported in the `PANORAMA` sub-subsection of `MODULES & PACKAGES` of the function that uses it. The values that a former nested function captured from its enclosing function are passed as explicit arguments. The private helpers of the package `__init__.py` live in `src/panorama/support/package/package_support.py`, and the helpers that style the terminal output of the whole package live in `src/panorama/support/package/package_style.py` (see [Section 2.18](#218-terminal-output)). Nested functions are allowed only inside the functions and methods of `support/`, for logic that makes no sense outside them.
 * Logic shared by several functions (e.g. the normalization of object names, the validation of an argument or an astronomical computation) must be moved to a helper in `src/panorama/support/<module>/<module>_support.py` instead of being duplicated. The *Internal Structure* table of the module README must then be updated. Existing helpers of other modules are reused rather than rewritten: `_check_input_file` / `_check_output_file` (`support/tex/tex_support.py`) for file arguments and `_check_real` (`support/units/units_support.py`) for scalar real numbers.
 * The existing API (function names, signatures, dictionary keys and output formats) must be preserved unless a change is explicitly required. PANORAMA supports Python ≥ 3.10.
 
@@ -166,7 +188,7 @@ _LINE_COLORS = {
 <br>
 
 ### 2.8. Files and Directories
-* Every file or directory argument, input or output, accepts both a `str` and a `pathlib.Path`. It is validated with `isinstance(x, (str, os.PathLike))` and converted to `Path` immediately afterward.
+* Every file or directory argument, input or output, accepts both a `str` and a `pathlib.Path`. It is validated with `_check_path` (or `_check_input_file` / `_check_output_file`), which checks `isinstance(x, (str, os.PathLike))` and converts it to `Path` (see [Section 2.9](#29-input-validation)).
 * Paths are manipulated with `Path`, and functions that return paths return `Path` objects (or `list[Path]`), never strings.
 * Text files are always opened with `encoding="utf-8"`.
 * Output directories are never created automatically: if the parent directory does not exist, an error is raised.
@@ -187,7 +209,7 @@ All arguments must be validated, in the order of the signature, before any compu
 | File without read permission | `PermissionError` |
 | External failure not attributable to the arguments (service down, corrupted file, all queries failed) | `RuntimeError` (chained with `from e`) |
 
-* Non-fatal failures of a single element inside a loop (e.g. one catalog query) issue a `warnings.warn(...)`, and the loop continues and preserves the input order.
+* Non-fatal failures of a single element inside a loop (e.g. one catalog query) issue a `warnings.warn(...)` with a PANORAMA warning category (see [Section 2.18](#218-terminal-output)), and the loop continues and preserves the input order.
 * Error messages never use the generic `Variable '<name>'`. Instead, they identify the argument by its physical quantity, scientific meaning or role, and they include its actual name in single quotes and the expected type, value or constraint, with units when relevant. They end with what was received: `Got {type(x).__name__}.` for types, `Got {x}.` for values, and the path between single quotes for files (e.g. `Wavelength range 'wave_lim' must satisfy min < max. Got (5000, 4000).`). The same argument gives the same message across the package.
 * **Shared validators.** Arguments are always validated with the helpers of `support/`, never with inline `isinstance` checks, so that the same argument gives the same message in the whole package:
 
@@ -200,10 +222,11 @@ All arguments must be validated, in the order of the signature, before any compu
   | Object of a given class (e.g. a dictionary or a matplotlib `Figure`) | `_check_instance(value, name, label, types, expected, allow_none)` | `support/units/units_support.py` |
   | Path (type and conversion to `Path`) | `_check_path(value, name, label, detail, allow_none)` | `support/tex/tex_support.py` |
   | Input file | `_check_input_file(file, name, label, kind)` | `support/tex/tex_support.py` |
+  | Directory (existence, type and permissions) | `_check_directory(directory, name, label, kind, readable, writable, allow_none)` | `support/prismas/prismas_support.py` |
   | Output file | `_check_output_file(output_file, allow_none, name, label)` | `support/tex/tex_support.py` |
   | NumPy array | `_check_array(value, name, label, kind, size, ndim)` | `support/spec/spec_support.py` |
 
-  The helpers check the type with `numbers.Real` / `numbers.Integral` (which also accept NumPy scalars), excluding booleans. They also check the finiteness (`ValueError` for non-finite values) and the constraints `positive`, `non-negative`, `non-zero` (integers) or an interval `(low, high, bounds)`. A constraint they do not cover (e.g. a minimum line width of 40 characters) is checked right after the helper call, with the same message format. When no helper fits a kind of argument used in several places, a new one is added to `support/` (or an existing one is extended) instead of writing the check inline. `isinstance` is still used to dispatch on the type of an argument that accepts several kinds (e.g. a path or an array). This dispatch is not a validation.
+  The helpers check the type with `numbers.Real` / `numbers.Integral` (which also accept NumPy scalars), excluding booleans. They also check the finiteness (`ValueError` for non-finite values) and the constraints `positive`, `non-negative`, `non-zero` (integers) or an interval `(low, high, bounds)`. The unit passed in `unit` is shown in the type and constraint errors (e.g. `Minimum altitude 'min_alt' must lie in [0, 90] (in deg). Got 95.0.`). A constraint they do not cover (e.g. a minimum line width of 40 characters) is checked right after the helper call, with the same message format. When no helper fits a kind of argument used in several places, a new one is added to `support/` (or an existing one is extended) instead of writing the check inline. `isinstance` is still used to dispatch on the type of an argument that accepts several kinds (e.g. a path or an array). This dispatch is not a validation.
 * Mandatory strings must also be non-empty (the default of `_check_string`). The elements of a container are identified by their index in the error messages (e.g. `'formats[1]'`). NumPy arrays are checked with `_check_array` (type, dimension, numeric kind and size). Lists and tuples are validated as containers and then element by element. Optional arguments (`... | None = None`) are validated only when they are not `None`. Functions are checked with `callable(x)`, and dictionaries are checked for their mandatory keys, value types and constraints.
 
 <br>
@@ -307,5 +330,35 @@ The prose of the READMEs, docstrings and tutorial Markdown cells follows the sty
 
 ### 2.17. Checks
 * No code formatter (e.g. `black`) is used, because it would undo the alignment of signatures, dictionaries and assignments.
-* Before changes are delivered, every modified Python file must pass `python -m py_compile <file>.py`, and the corresponding tutorial notebook must be run from top to bottom (e.g. `jupyter nbconvert --to notebook --execute --inplace Tutorials/<module>_tutorial.ipynb`). When changes affect the API, the documented behavior or the internal structure, the module README and tutorial are updated in the same change, and the *Interpretation* blocks of the tutorial are checked against the new outputs.
+* Before changes are delivered, every modified Python file must pass `python -m py_compile <file>.py`, and the corresponding tutorial notebook must be run from top to bottom (e.g. `NO_COLOR=1 jupyter nbconvert --to notebook --execute --inplace Tutorials/<module>_tutorial.ipynb`; `NO_COLOR=1` keeps the escape sequences of the colors out of the saved outputs, see [Section 2.18](#218-terminal-output)). When changes affect the API, the documented behavior or the internal structure, the module README and tutorial are updated in the same change, and the *Interpretation* blocks of the tutorial are checked against the new outputs.
 * Before delivering, the whole file is checked against these conventions (layout, signatures, headers, naming, imports, quotes, alignment, validation, docstrings, READMEs, tutorials and writing style), not only the modified lines. This includes the sub- and superscripts: `<sub>`/`<sup>` in READMEs, inline LaTeX in tutorial Markdown cells and plain text in docstrings, comments and outputs, with every tag closed and an even number of `$` in each cell. Syntactic correctness, scientific validity and compatibility with PANORAMA take priority over purely aesthetic preferences.
+
+<br>
+
+### 2.18. Terminal Output
+PANORAMA colors its own terminal output: its printed messages, its warnings and the last line of the tracebacks of its errors. The helpers are defined in `src/panorama/support/package/package_style.py`, and the hooks that display the warnings and errors are installed by the package `__init__.py` before the submodules are imported. The warnings and errors of other packages keep the format of Python and IPython.
+
+* **Errors** are raised as usual (Sect. 2.9), and their messages never contain escape sequences. The last line of the traceback (type and message) of an error raised inside PANORAMA is shown in red. An error is raised inside PANORAMA when the innermost frame of its traceback belongs to a file of the package; an error raised inside another package (e.g. astropy) called by PANORAMA keeps its format. In Python sessions and scripts, the colors are added by `sys.excepthook`, and in IPython and Jupyter by the custom exception handler of IPython (`InteractiveShell.set_custom_exc`). If another tool has already set a custom handler, PANORAMA keeps it and issues a warning.
+* **Warnings** always pass a PANORAMA category as the second argument of `warnings.warn`, imported in the `PANORAMA` sub-subsection of `MODULES & PACKAGES`:
+
+  ```python
+  warnings.warn(f"Object '{orig}' not found in SIMBAD.", _PanoramaUserWarning, stacklevel=2)
+  ```
+
+  In public functions, `stacklevel=2` points the warning to the line of the user. The helpers of `support/` use `stacklevel=_caller_stacklevel()` (`package_style.py`) instead, which counts the frames up to the first one outside the package, so that the warning points to the line of the user whatever the depth of the call chain. `_PanoramaUserWarning` (a subclass of `UserWarning`) is the default category, and `_PanoramaRuntimeWarning` (a subclass of `RuntimeWarning`) is used for runtime conditions (e.g. discarded non-finite points). They are displayed as `PANORAMA_UserWarning` and `PANORAMA_RuntimeWarning`, with the location dimmed and the message in yellow. Because they are subclasses, the filters on `UserWarning` / `RuntimeWarning` and `warnings.catch_warnings(record=True)` work as for any other warning. Code that selects the warnings of PANORAMA compares their category with `issubclass` or their module (`w.category.__module__`), never with `is UserWarning`.
+* **Printed messages** are styled with `_style(text, kind)`, which returns the text unchanged when colors are disabled. Text padded for alignment (e.g. `f"{name:<25}"`) is padded before it is styled, so that the columns remain aligned. ANSI escape sequences are never written by hand. The kinds and their use are:
+
+  | Kind | Style | Use |
+  |---|---|---|
+  | `'error'` / `'error_text'` | Bold red / red | Type and message of an error; errors caught and reported by the interactive tools |
+  | `'warning'` / `'warning_text'` | Bold yellow / yellow | Label and message of a warning; actions that the interactive tools cannot perform |
+  | `'title'` | Bold cyan | Titles, submodule headers and the prefixes `[rmvspec]` / `[normspec]` |
+  | `'info'` | Cyan | Informative messages and instructions |
+  | `'success'` | Green | Completed actions and written files |
+  | `'header'` | Bold | Table headers, commands and function names |
+  | `'key'` | Bold blue | Keys of the interactive tools |
+  | `'note'` | Dim | Paths, separators and secondary hints |
+
+  Numerical values in printed tables are not colored, so that they can be copied or redirected without escape sequences. The messages of the interactive tools are printed with `_tool_message(tool, text, kind)` (`support/spec/spec_support.py`), with the tool name as a prefix.
+* **Activation.** Colors are written only to a terminal or to a Jupyter / IPython kernel, never to files or redirected output. They are disabled with the environment variables `NO_COLOR` (any non-empty value, [no-color.org](https://no-color.org)) or `PANORAMA_COLOR=0`, which are read at every message. Without colors, the errors are displayed exactly as without PANORAMA, and the warnings keep their PANORAMA label.
+* **Tutorials** are executed with `NO_COLOR=1` (Sect. 2.17), so that the saved notebooks contain no escape sequences.

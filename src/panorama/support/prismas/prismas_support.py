@@ -648,6 +648,7 @@ def _read_catalog(
 
 
     # ##### PANORAMA #####
+    from ..package.package_style import _PanoramaUserWarning
     from ..tex.tex_support import _check_input_file, _read_object_names
     from ..units.units_support import _check_string
 
@@ -717,9 +718,9 @@ def _read_catalog(
 
     # ##########  CHECKS  ##########
     if undecoded:
-        warnings.warn(f"{len(undecoded)} name(s) of the {grid} catalog do not follow the naming of the grid and were skipped (e.g. '{undecoded[0]}').", stacklevel=3)
+        warnings.warn(f"{len(undecoded)} name(s) of the {grid} catalog do not follow the naming of the grid and were skipped (e.g. '{undecoded[0]}').", _PanoramaUserWarning, stacklevel=3)
     if repeated:
-        warnings.warn(f"{len(repeated)} repeated name(s) of the {grid} catalog were skipped (e.g. '{repeated[0]}').", stacklevel=3)
+        warnings.warn(f"{len(repeated)} repeated name(s) of the {grid} catalog were skipped (e.g. '{repeated[0]}').", _PanoramaUserWarning, stacklevel=3)
     if not names:
         raise RuntimeError(f"{grid} model catalogs contain no valid model name: {', '.join(repr(str(f)) for f in catalog_files)}.")
 
@@ -2053,6 +2054,7 @@ def _run_spamms(
 
 
     # ##### PANORAMA #####
+    from ..package.package_style import _PanoramaUserWarning
     from ..tex.tex_support import _check_input_file
 
 
@@ -2112,7 +2114,7 @@ def _run_spamms(
             try:
                 run_input.unlink(missing_ok=True)  # Temporary copy removed in every case
             except OSError as e:  # Never hide the original error: report the leftover copy instead
-                warnings.warn(f"Temporary copy of the SPAMMS input file could not be removed: '{run_input}' ({e}).", stacklevel=3)
+                warnings.warn(f"Temporary copy of the SPAMMS input file could not be removed: '{run_input}' ({e}).", _PanoramaUserWarning, stacklevel=3)
     output = process.stdout + "\n" + process.stderr
 
 
@@ -2467,6 +2469,7 @@ def _locate_files(
 
 
     # ##### PANORAMA #####
+    from ..package.package_style import _PanoramaUserWarning
     from ..units.units_support import _check_bool, _check_string
 
 
@@ -2520,7 +2523,7 @@ def _locate_files(
 
     # ##########  CHECKS  ##########
     if repeated:
-        warnings.warn(f"{len(repeated)} model file(s) of 'modeldir' share their name with a file of another subdirectory and were ignored (e.g. '{repeated[0]}').", stacklevel=3)
+        warnings.warn(f"{len(repeated)} model file(s) of 'modeldir' share their name with a file of another subdirectory and were ignored (e.g. '{repeated[0]}').", _PanoramaUserWarning, stacklevel=3)
 
 
     # ####################  OUTPUT  ####################
@@ -3319,7 +3322,8 @@ def _short_list(
 def _message_block(
                    messages : dict[str, list[str]],
                    title    : str,
-                   width    : int = 100
+                   width    : int = 100,
+                   kind     : str = 'plain'
     ) -> str:
     """
     Format the messages of several input files as a titled block, with the file names aligned and long messages wrapped.
@@ -3339,6 +3343,13 @@ def _message_block(
             Maximum length of the lines, in characters (>= 40).
             Default is 100.
 
+        kind : str, optional
+            Style of the title line when the block is printed (see
+            '_style' in 'support/package/package_style.py'), e.g. 'warning'
+            or 'error'. The title stays plain if colors are disabled.
+            Default is 'plain' (no style), as required for the blocks that
+            are included in exception messages.
+
     -------
     Returns
     -------
@@ -3353,11 +3364,13 @@ def _message_block(
     ------
         TypeError
             If 'messages' is not a dictionary of lists of strings, 'title'
-            is not a string or 'width' is not an integer.
+            is not a string, 'width' is not an integer or 'kind' is not a
+            string.
 
         ValueError
             If 'messages' is empty or has an empty list, 'title' is empty,
-            or 'width' is smaller than 40.
+            'width' is smaller than 40, or 'kind' is not a message kind of
+            '_style'.
 
     -----
     Notes
@@ -3369,6 +3382,10 @@ def _message_block(
         - Each message starts on its own line at the column after the file
           names, and its continuation lines are indented by two additional
           characters.
+
+        - Only the title line is styled. The messages are written as they
+          are, and the block contains no escape sequences when 'kind' is
+          'plain'.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -3377,6 +3394,7 @@ def _message_block(
 
 
     # ##### PANORAMA #####
+    from ..package.package_style import _ANSI_STYLES, _style
     from ..units.units_support import _check_instance, _check_integer, _check_string
 
 
@@ -3396,6 +3414,10 @@ def _message_block(
     width = _check_integer(width, "width", "Line width", "in characters")
     if width < 40:
         raise ValueError(f"Line width 'width' (in characters) must be >= 40. Got {width}.")
+    #
+    kind = _check_string(kind, "kind", "Message kind")
+    if kind not in _ANSI_STYLES:
+        raise ValueError(f"Message kind 'kind' must be one of {list(_ANSI_STYLES)}. Got '{kind}'.")
 
 
     # ####################  PARAMETERS  ####################
@@ -3406,7 +3428,7 @@ def _message_block(
 
     # ####################  COMPUTATION  ####################
     n_files = len(messages)
-    lines   = [f"{title} ({n_files} input file{'s' if n_files > 1 else ''}):"]
+    lines   = [_style(f"{title} ({n_files} input file{'s' if n_files > 1 else ''}):", kind)]  # Unchanged for 'plain'
     for file_name, file_messages in messages.items():
         for i, message in enumerate(file_messages):
             wrapped = textwrap.wrap(message, width=text_width, subsequent_indent="  ", break_long_words=False, break_on_hyphens=False) or ['']

@@ -84,6 +84,8 @@ from panorama import <function>   # Import a function directly
 
 PANORAMA prints a short startup message when it is imported. The environment variable `PANORAMA_QUIET=1` silences this message (e.g. in scripts or batch jobs).
 
+In a terminal and in Jupyter, PANORAMA colors its own output: its printed messages, its warnings (shown as `PANORAMA_UserWarning` and `PANORAMA_RuntimeWarning`) and the last line of the tracebacks of its errors. The warnings and errors of other packages keep their format, and no colors are written to files or redirected output. The environment variables `NO_COLOR` (any non-empty value) or `PANORAMA_COLOR=0` disable the colors (see [Section 2.18 of the conventions](READMEs/conventions_README.md#218-terminal-output)).
+
 Each module has a tutorial that explains, through worked examples, every function, the underlying physics and the interpretation of the results (see [Tutorials](#6-tutorials)).
 
 ---
@@ -120,6 +122,7 @@ PANORAMA/
 ├── LICENSE                         # MIT License with a citation requirement
 ├── CITATION.cff                    # Citation metadata (GitHub "Cite this repository")
 ├── .gitignore
+├── Dev/                            # Local development folder (not tracked by git; see Section 8)
 ├── READMEs/
 │   ├── <module>_README.md          # Documentation of each module
 │   ├── BinarAlt_UserGuide.pdf      # User guide for BinarAlt
@@ -189,6 +192,7 @@ Some notebooks require additional resources, such as internet access. If these r
 
 | Version | Date | Title | Description |
 |---|---|---|---|
+| [`v1.2.4`](#717-v124--terminal-colors-and-development-folder) | 2026-12-05 | Terminal Colors and Development Folder | Colored output of PANORAMA in terminals and Jupyter, and a local development folder activated with `panorama.activate_dev()`. |
 | [`v1.2.3`](#716-v123--tutorials) | 2026-11-27 | Tutorials | The demo notebooks become tutorials that explain every public function, the physics behind it and how to interpret its results. |
 | [`v1.2.2`](#715-v122--calar-alto-weather-and-horizon-dip) | 2026-11-09 | Calar Alto Weather and Horizon Dip | Live weather and seeing of the Calar Alto Observatory in BinarAlt, sunset and sunrise with the dip of the horizon at the elevation of the observatory, and BinarAlt exposures scheduled in dark time by default. |
 | [`v1.2.1`](#714-v121--spamms-grid-check-outputs) | 2026-10-29 | SPAMMS Grid Check Outputs | New output files and figure of `needed_models`, BSTAR2006 models at 28000 K in the TLUSTY catalog, SPAMMS run on every allocated core and subgrid tags in `rename_tars`. |
@@ -312,6 +316,52 @@ Other changes:
 * `units` tutorial: new example of `air2vac` (Sect. 1.3). `LICENSE`: the citation clause refers to Section 9 (*How to Cite*) of this README.
 * `.gitignore`: the outputs of the tutorials (`Tutorials/data_and_results/*/results/`) are ignored.
 
+
+### 7.1.7. v1.2.4 — Terminal Colors and Development Folder
+*Released on 2026-12-05.*
+
+This version introduces two features: PANORAMA colors its own output in terminals and in Jupyter, and a local development folder, `Dev/`, replaces the modules of the package while it is activated with `panorama.activate_dev()`.
+
+**Terminal colors.** PANORAMA now colors its own terminal output in terminals and in Jupyter. The warnings and errors of other packages keep their format.
+* Errors: the last line of the traceback (type and message) of an error raised inside PANORAMA is shown in red. The traceback, the error message and `str(e)` do not change. In Python sessions and scripts, the colors are added by `sys.excepthook`, and in IPython and Jupyter by the custom exception handler of IPython. If IPython already has a custom exception handler, it is kept and a warning is issued.
+* Warnings: every warning of PANORAMA has one of two new categories, subclasses of `UserWarning` and `RuntimeWarning`, which are displayed as `PANORAMA_UserWarning` and `PANORAMA_RuntimeWarning` with the message in yellow. The filters on `UserWarning` / `RuntimeWarning` and `warnings.catch_warnings(record=True)` work as before.
+* BREAKING: code that selects the warnings of PANORAMA by identity (e.g. `w.category is UserWarning`) no longer matches them. It must use `issubclass(w.category, UserWarning)` or the module of the category (`w.category.__module__`).
+* Printed messages: the startup message, `panorama.functions()`, the keyboard help and the messages of `rmvspec` and `normspec`, the summaries of `find_models`, `needed_models` and `rename_tars`, and the messages of `binaralt` share a palette. Titles are cyan, completed actions green, warnings yellow, errors red, keys blue, and paths and separators dimmed. The numerical values of the tables are not colored.
+* The messages of `normspec` now start with the prefix `[normspec]`, as those of `rmvspec`.
+* Colors are written only to a terminal or to a Jupyter kernel, never to files or redirected output. The environment variables `NO_COLOR` (any non-empty value) or `PANORAMA_COLOR=0` disable them.
+
+**Development folder.** New package-level functions `panorama.activate_dev(dev_dir=None)` and `panorama.deactivate_dev()`, alongside `panorama.functions()`:
+* It activates the local folder `Dev/`, at the root of the repository, which has the same layout as `src/panorama/` and contains only the files under development. Until the function is called, PANORAMA ignores `Dev/`.
+* After the call, each file of `Dev/` replaces the whole file of `src/panorama/` with the same relative path, and new modules (e.g. `Dev/sii.py` with `Dev/support/sii/`) are added to the package. Their public functions are exposed as `panorama.<function>` and listed by `panorama.functions()`, and a summary of the new and modified modules is printed.
+* A top-level file of `Dev/` that cannot be imported is reported with a warning and skipped, so that a draft does not stop the activation of the other files. Files whose names start with an underscore (e.g. `Dev/_draft.py`) are never imported.
+* A second call reloads the edited files without restarting the session.
+* `panorama.deactivate_dev()` unloads the modules of `Dev/` and rebuilds the namespace, so that PANORAMA uses only `src/panorama/` again without restarting the session. Restarting the Python session also deactivates the folder.
+* The files of `Dev/` use the same relative imports as those of `src/panorama/` and need no `__init__.py`. Therefore, they are copied to `src/panorama/` without modification once finished.
+* `Dev/` is not tracked by git (`.gitignore`).
+
+Changes in the `units` module (`logg_correction`):
+* BREAKING: the default of `radiative` is now `False`. By default, only the centrifugal correction is applied, as required for gravities fitted with model atmospheres that include radiation pressure (e.g. FASTWIND, CMFGEN, TLUSTY or ATLAS). Calls that relied on the former default must pass `radiative=True`.
+
+Changes in the `tex` module (`nobib`, `missingbib`, `dupbib`):
+* The `.aux` and `.bib` files are read with `errors="replace"`, so that a file with invalid UTF-8 bytes no longer stops the function.
+* BibTeX entries delimited by parentheses (`@article(key, ...)`) are recognized, as those delimited by braces.
+
+Changes in the `obs` module (`estimate_exposure`, `estimate_SNR`, `obs_phase_night`):
+* Fixed docstrings: in the read-out-noise dominated regime, the SNR grows faster than √t, not more slowly. The direction of the error of the √t scaling therefore depends on whether the reference exposure is shorter or longer than the new one, as the tutorial explains.
+* `obs_phase_night`: the *Notes* state that a gap within the observable window of a night (e.g. a circumpolar target that sinks below `min_alt`) is counted as covered.
+
+Other changes:
+* Warnings issued by the internal helpers of `spec` (continuum fit) and `obs` (`fits_catalog`, reference epochs) now point to the line of the user's code, whatever the depth of the call chain (new helper `_caller_stacklevel` in `support/package/package_style.py`).
+* Input validation: the remaining inline checks of `tex`, `spec`, `obs` and `support/package/` use the shared helpers `_check_real`, `_check_input_file` and `_check_instance`. The constraint errors of `_check_real` and `_check_integer` now include the unit of the argument, e.g. `Minimum altitude 'min_alt' must lie in [0, 90] (in deg). Got 95.0.`. `_check_real` raises a `ValueError` instead of an `OverflowError` for integers beyond the floating-point range.
+* References: the PRISMAS paper is cited as published (Galán-Diéguez et al. 2026, *A&A*, 715, A80; formerly arXiv:2609.15331), and the `spec` README and tutorial cite the IACOB spectroscopic database (Simón-Díaz et al. 2011), the source of their example spectra.
+* Module READMEs: warnings named with their PANORAMA categories, and corrected example messages.
+* Tutorials: revised *Usage* and *Example* blocks of `units` and `tex`, and executed again.
+* New internal module `support/package/package_style.py` (styles, warning categories and display hooks), and new helpers `_activate_dev_overlay`, `_deactivate_dev_overlay` and `_rebuild_namespace` in `support/package/package_support.py`. New helpers `_tool_message` and `_style_help` in `support/spec/spec_support.py`, and new optional argument `kind` of `_message_block` in `support/prismas/prismas_support.py`.
+* Contributing and code conventions ([`READMEs/conventions_README.md`](READMEs/conventions_README.md)): new sections *1.1. Development Folder* and *2.18. Terminal Output*, and warning categories in section 2.9.
+* Main README: description of the colors and of their environment variables in *3. Quick Start*, the folder `Dev/` in *5. Repository Structure* and the development folder in *8. Contributing and Code Conventions*. Module READMEs: updated *Internal Structure* tables.
+* `obs` tutorial: the warnings of `fits_catalog` are selected by the module of their category. The tutorials are executed with `NO_COLOR=1`, so that the notebooks contain no escape sequences.
+* Version 1.2.4 in pyproject.toml, CITATION.cff and README.
+
 ---
 <br>
 
@@ -322,6 +372,7 @@ New modules and changes to existing code must follow the PANORAMA development co
 In short:
 * **Public vs. internal code:** only the functions of `src/panorama/<module>.py` without a leading underscore are public, and they are exposed as `panorama.<function>`. Everything else starts with an underscore, is internal and may change without notice. This includes the helpers and classes under `support/`, their methods, callbacks and nested functions.
 * **Unique names:** function names must be unique across modules, because all of them share the `panorama` namespace.
+* **Development folder:** new code and changes to existing code can be developed in the local folder `Dev/`, which has the same layout as `src/panorama/`. The command `panorama.activate_dev()` places its files in front of those of the package, and `panorama.deactivate_dev()` removes them (see [Section 1.1 of the conventions](READMEs/conventions_README.md#11-development-folder)).
 * **Reference implementation:** the `tex` module (`tex.py`, `tex_README.md` and `tex_tutorial.ipynb`) is the model for new code and documentation. In addition, `units_tutorial.ipynb` is the model for the physical explanations of the tutorials.
 
 ---

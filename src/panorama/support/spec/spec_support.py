@@ -389,6 +389,7 @@ def _prepare_spectrum(
 
 
     # ##### PANORAMA #####
+    from ..package.package_style import _PanoramaRuntimeWarning
     from ..units.units_support import _check_bool
 
 
@@ -407,7 +408,7 @@ def _prepare_spectrum(
     # ##########  NON-FINITE POINTS  ##########
     keep = np.isfinite(wave) if keep_flux_nonfin else np.isfinite(wave) & np.isfinite(flux)  # Non-finite fluxes can be neither drawn nor selected in 'rmvspec'
     if not keep.all():
-        warnings.warn(f"{int((~keep).sum())} non-finite point(s) discarded from the spectrum 'spec'.", RuntimeWarning, stacklevel=3)  # stacklevel=3: points to the caller of the public function
+        warnings.warn(f"{int((~keep).sum())} non-finite point(s) discarded from the spectrum 'spec'.", _PanoramaRuntimeWarning, stacklevel=3)  # stacklevel=3: points to the caller of the public function
         wave, flux = wave[keep], flux[keep]
 
 
@@ -491,16 +492,15 @@ def _load_spectrum(
 
     # ##### PANORAMA #####
     from ...spec import readspec
-    from ..units.units_support import _check_string
+    from ..units.units_support import _check_instance, _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
     name = _check_string(name, "name", "Error-message text")
     #
-    if not isinstance(spec, (tuple, list, str, os.PathLike)):
-        raise TypeError(f"Spectrum '{name}' must be a (wave, flux) pair of 1D arrays or a path (str or pathlib.Path) to a spectrum file. Got {type(spec).__name__}.")
-    elif isinstance(spec, (tuple, list)) and len(spec) != 2:
+    spec = _check_instance(spec, name, "Spectrum", (tuple, list, str, os.PathLike), "a (wave, flux) pair of 1D arrays or a path (str or pathlib.Path) to a spectrum file")
+    if isinstance(spec, (tuple, list)) and len(spec) != 2:
         raise ValueError(f"Spectrum '{name}' must be a (wave, flux) pair. Got {len(spec)} elements.")
 
 
@@ -780,6 +780,7 @@ def _check_interactive_backend(
 
 
     # ##### PANORAMA #####
+    from ..package.package_style import _PanoramaRuntimeWarning
     from ..units.units_support import _check_string
 
 
@@ -795,13 +796,168 @@ def _check_interactive_backend(
         warnings.warn(
                       f"Matplotlib backend '{backend}' is not interactive: {tool} cannot receive mouse / keyboard events. "
                       "Use e.g. '%matplotlib qt' in Jupyter or the QtAgg / TkAgg backend.",
-                      RuntimeWarning,
+                      _PanoramaRuntimeWarning,
                       stacklevel=4
                      )
 
 
     # ####################  OUTPUT  ####################
     return interactive
+
+
+
+
+# ==============================
+def _tool_message(
+                  tool : str,
+                  text : str,
+                  kind : str = 'info'
+    ) -> None:
+    """
+    Print a message of an interactive tool, with the tool name as a prefix (e.g. '[rmvspec]') and the color of its kind.
+
+    ----------
+    Parameters
+    ----------
+        tool : str
+            Name of the interactive tool (e.g. 'rmvspec', 'normspec').
+
+        text : str
+            Message to print, after the prefix.
+
+        kind : str, optional
+            Kind of message (see '_style' in
+            'support/package/package_style.py'): 'success' for completed
+            actions, 'warning_text' for actions that cannot be done,
+            'error_text' for errors caught inside the window and 'info' for
+            instructions. Default is 'info'.
+
+    -------
+    Returns
+    -------
+        None
+            The message is printed to the standard output.
+
+    ------
+    Raises
+    ------
+        TypeError
+            If 'tool', 'text' or 'kind' is not a string.
+
+        ValueError
+            If 'tool' is empty or 'kind' is not a message kind of '_style'.
+
+    -----
+    Notes
+    -----
+        - The prefix is shown in bold cyan and the message in the color of
+          'kind'. Without colors (see '_color_enabled'), the line is printed
+          as '[<tool>] <text>'.
+
+        - This helper is shared by 'rmvspec' ('_InteractiveSpectrumCleaner')
+          and 'normspec' ('_ContinuumFit', '_InteractiveNormalization'), so
+          that both tools report their actions in the same way.
+    """
+
+    # ####################  MODULES & PACKAGES  ####################
+    # ##### PANORAMA #####
+    from ..package.package_style import _style
+    from ..units.units_support import _check_string
+
+
+    # ####################  INPUTS VALIDATION  ####################
+    # ##########  VALUES  ##########
+    tool = _check_string(tool, "tool", "Tool name")
+    #
+    text = _check_string(text, "text", "Tool message", allow_empty=True)
+    #
+    kind = _check_string(kind, "kind", "Message kind")  # Valid kinds are checked by '_style'
+
+
+    # ####################  OUTPUT  ####################
+    print(f"{_style(f'[{tool}]', 'title')} {_style(text, kind)}")
+
+
+
+
+# ==============================
+def _style_help(
+                help_text : str
+    ) -> str:
+    """
+    Color the keyboard help of an interactive tool ('_RMVSPEC_HELP', '_NORMSPEC_HELP'): title, group headers, keys and hints.
+
+    ----------
+    Parameters
+    ----------
+        help_text : str
+            Help text, with one line per control written as '<key> :
+            <description>' and, optionally, two controls per line separated
+            by at least two spaces.
+
+    -------
+    Returns
+    -------
+        styled : str
+            The help text with the title line ('<tool> -- ...') in bold cyan,
+            the group headers (e.g. 'Automatic continuum:') in bold, the keys
+            in bold blue and the closing hint ('Other Matplotlib keys ...')
+            dimmed. The text is returned unchanged if colors are disabled.
+
+    ------
+    Raises
+    ------
+        TypeError
+            If 'help_text' is not a string.
+
+    -----
+    Notes
+    -----
+        - Only escape sequences are added. Therefore, the layout of the help
+          and its plain text do not change.
+
+        - A key starts after the indentation of the line or after a gap of at
+          least two spaces, and it ends at the ' : ' that precedes its
+          description. Descriptions therefore contain no colon.
+    """
+
+    # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
+    import re
+
+
+    # ##### PANORAMA #####
+    from ..package.package_style import _style
+    from ..units.units_support import _check_string
+
+
+    # ####################  INPUTS VALIDATION  ####################
+    # ##########  VALUES  ##########
+    help_text = _check_string(help_text, "help_text", "Tool help text", allow_empty=True)
+
+
+    # ####################  PARAMETERS  ####################
+    key_pattern = re.compile(r"(^\s+|\s{2,})([^:\s][^:]*?)(\s*:\s)")  # Indentation or gap, key, ' : '
+
+
+    # ####################  COMPUTATION  ####################
+    styled_lines = []
+    for line in help_text.split("\n"):
+        content = line.strip()
+        indent  = line[:len(line) - len(line.lstrip())]
+        if " -- " in content:  # Title: '<tool> -- ...'
+            line = indent + _style(content, 'title') + line[len(indent) + len(content):]
+        elif content.startswith("Other Matplotlib keys"):  # Closing hint
+            line = indent + _style(content, 'note') + line[len(indent) + len(content):]
+        elif re.fullmatch(r"[A-Z][A-Za-z ]*:", content):  # Group header (e.g. 'General:')
+            line = indent + _style(content, 'header') + line[len(indent) + len(content):]
+        else:  # Controls: '<key> : <description>'
+            line = key_pattern.sub(lambda m: m.group(1) + _style(m.group(2), 'key') + m.group(3), line)
+        styled_lines.append(line)
+
+
+    # ####################  OUTPUT  ####################
+    return "\n".join(styled_lines)
 
 
 
@@ -869,13 +1025,12 @@ def _draw_spectral_lines(
 
     # ##### PANORAMA #####
     from .spec_OBlines import _LINE_COLORS, _OB_LINES
-    from ..units.units_support import _check_real
+    from ..units.units_support import _check_instance, _check_real
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(ax, Axes):
-        raise TypeError(f"Axes 'ax' must be a matplotlib Axes. Got {type(ax).__name__}.")
+    ax = _check_instance(ax, "ax", "Axes", Axes, "a matplotlib Axes")
     #
     _check_real(wave_min, "wave_min", "Minimum wavelength")
     #
@@ -1126,11 +1281,16 @@ def _read_ascii(
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     import gzip
     import numpy as np
     from pathlib import Path
     import re
     import warnings
+
+
+    # ##### PANORAMA #####
+    from ..package.package_style import _PanoramaUserWarning
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -1179,9 +1339,9 @@ def _read_ascii(
     if not rows:
         raise ValueError(f"Spectrum file '{file}' contains no usable numeric data.")
     if n_header:
-        warnings.warn(f"Spectrum file '{file}': {n_header} non-numeric line(s) before the first data line skipped as column names.", stacklevel=3)
+        warnings.warn(f"Spectrum file '{file}': {n_header} non-numeric line(s) before the first data line skipped as column names.", _PanoramaUserWarning, stacklevel=3)
     if ncols > 2:
-        warnings.warn(f"Spectrum file '{file}': contains {ncols} columns; columns 1 and 2 are used as wavelength and flux.", stacklevel=3)
+        warnings.warn(f"Spectrum file '{file}': contains {ncols} columns; columns 1 and 2 are used as wavelength and flux.", _PanoramaUserWarning, stacklevel=3)
 
 
     # ####################  OUTPUT  ####################
@@ -1316,13 +1476,14 @@ def _read_fits_table(
 
 
     # ##### PANORAMA #####
+    from ..package.package_style import _PanoramaUserWarning
     from ..tex.tex_support import _check_path
+    from ..units.units_support import _check_instance
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(hdul, fits.HDUList):
-        raise TypeError(f"Open FITS file 'hdul' must be an astropy HDUList. Got {type(hdul).__name__}.")
+    hdul = _check_instance(hdul, "hdul", "Open FITS file", fits.HDUList, "an astropy HDUList")
     #
     _check_path(file, "file", "Spectrum file", " to the spectrum file")
 
@@ -1342,7 +1503,7 @@ def _read_fits_table(
         wave_data = np.asarray(hdu.data[wave_col])  # 1D (one value per row) or 2D (one array per row)
         flux_data = np.asarray(hdu.data[flux_col])
         if wave_data.ndim > 1 and wave_data.shape[0] > 1:  # Several spectra stored in the table
-            warnings.warn(f"Spectrum file '{file}': wavelength / flux columns store {wave_data.shape[0]} rows; only the first row is used.", stacklevel=4)
+            warnings.warn(f"Spectrum file '{file}': wavelength / flux columns store {wave_data.shape[0]} rows; only the first row is used.", _PanoramaUserWarning, stacklevel=4)
         #
         wave = np.asarray(wave_data[0] if wave_data.ndim > 1 else wave_data, dtype=float)  # First row of array columns
         flux = np.asarray(flux_data[0] if flux_data.ndim > 1 else flux_data, dtype=float)
@@ -1432,13 +1593,14 @@ def _read_fits_image(
 
 
     # ##### PANORAMA #####
+    from ..package.package_style import _PanoramaUserWarning
     from ..tex.tex_support import _check_path
+    from ..units.units_support import _check_instance
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(hdul, fits.HDUList):
-        raise TypeError(f"Open FITS file 'hdul' must be an astropy HDUList. Got {type(hdul).__name__}.")
+    hdul = _check_instance(hdul, "hdul", "Open FITS file", fits.HDUList, "an astropy HDUList")
     #
     _check_path(file, "file", "Spectrum file", " to the spectrum file")
 
@@ -1482,7 +1644,7 @@ def _read_fits_image(
     # ##########  FLUX  ##########
     data = np.squeeze(np.asarray(image_hdu.data, dtype=float))  # Removes axes of length 1 (e.g. shape (1, 1, N) -> (N,))
     if data.ndim > 1:
-        warnings.warn(f"Spectrum file '{file}': image data has shape {data.shape}; only the first 1D spectrum (first row) is used.", stacklevel=4)
+        warnings.warn(f"Spectrum file '{file}': image data has shape {data.shape}; only the first 1D spectrum (first row) is used.", _PanoramaUserWarning, stacklevel=4)
         data = data.reshape(-1, data.shape[-1])[0]  # NAXIS1 is the last NumPy axis
     flux = np.atleast_1d(data)  # A single-pixel image is still a 1D array
 
@@ -1807,7 +1969,7 @@ class _InteractiveSpectrumCleaner:
 
 
         # ##### PANORAMA #####
-        from ..units.units_support import _check_bool
+        from ..units.units_support import _check_bool, _check_instance
 
 
         # ##########  INPUTS VALIDATION  ##########
@@ -1824,8 +1986,7 @@ class _InteractiveSpectrumCleaner:
         if not np.all(np.isfinite(flux)):
             raise ValueError("Flux array 'flux' must contain only finite values.")
         #
-        if output_file is not None and not isinstance(output_file, Path):
-            raise TypeError(f"Output file 'output_file' must be a pathlib.Path (already validated by 'rmvspec') or None. Got {type(output_file).__name__}.")
+        output_file = _check_instance(output_file, "output_file", "Output file", Path, "a pathlib.Path (already validated by 'rmvspec')", allow_none=True)
         base_path = _spectrum_file_format(output_file)[1] if output_file is not None else None  # Also rejects unsupported extensions
         #
         _check_bool(show_lines, "show_lines", "Spectral lines flag")
@@ -2003,16 +2164,21 @@ class _InteractiveSpectrumCleaner:
     #
     @staticmethod
     def _msg(
-             text : str
+             text : str,
+             kind : str = 'info'
         ) -> None:
         """
-        Print a message of the tool.
+        Print a message of the tool, after the '[rmvspec]' prefix and in the color of its kind.
 
         ----------
         Parameters
         ----------
             text : str
                 Message to print, after the '[rmvspec]' prefix.
+
+            kind : str, optional
+                Kind of message (see '_tool_message'): 'success',
+                'warning_text', 'error_text' or 'info'. Default is 'info'.
 
         -------
         Returns
@@ -2022,7 +2188,7 @@ class _InteractiveSpectrumCleaner:
         """
 
         # ##########  OUTPUT  ##########
-        print(f"[rmvspec] {text}")
+        _tool_message("rmvspec", text, kind)
 
 
     # ####################  EDITING  ####################
@@ -2072,7 +2238,7 @@ class _InteractiveSpectrumCleaner:
 
         # ##########  COMPUTATION  ##########
         if not self.pending:
-            self._msg("No pending selections.")
+            self._msg("No pending selections.", 'warning_text')
             return
         self.pending.pop()
         self.pending_patches.pop().remove()  # Also removes the patch from the axes
@@ -2150,7 +2316,7 @@ class _InteractiveSpectrumCleaner:
         # ##########  COMPUTATION  ##########
         # ##### PENDING SPANS #####
         if not self.pending:
-            self._msg("No spans selected.")
+            self._msg("No spans selected.", 'warning_text')
             return
 
 
@@ -2164,7 +2330,7 @@ class _InteractiveSpectrumCleaner:
                 new_mask &= ~span
         #
         if not effective:
-            self._msg("Selected spans contain no remaining data points.")
+            self._msg("Selected spans contain no remaining data points.", 'warning_text')
             self._clear_pending()
             return
 
@@ -2176,7 +2342,7 @@ class _InteractiveSpectrumCleaner:
         self.removed.extend(effective)
         self._clear_pending()  # Pending spans become removed spans
         self._redraw()
-        self._msg(f"Removed {n_before - int(self.mask.sum())} points in {len(effective)} span(s).")
+        self._msg(f"Removed {n_before - int(self.mask.sum())} points in {len(effective)} span(s).", 'success')
     #
     def _restore_all(
                      self
@@ -2197,13 +2363,13 @@ class _InteractiveSpectrumCleaner:
 
         # ##########  COMPUTATION  ##########
         if self.mask.all():
-            self._msg("No removed points to restore.")
+            self._msg("No removed points to restore.", 'warning_text')
             return
         self._push_undo()  # Restoring can be undone
         self.mask    = np.ones_like(self.mask)  # Every point kept again
         self.removed = []
         self._redraw()
-        self._msg("All points restored.")
+        self._msg("All points restored.", 'success')
     #
     def _undo(
               self
@@ -2220,7 +2386,7 @@ class _InteractiveSpectrumCleaner:
 
         # ##########  COMPUTATION  ##########
         if not self.undo_stack:
-            self._msg("Nothing to undo.")
+            self._msg("Nothing to undo.", 'warning_text')
             return
         self.redo_stack.append(self._snapshot())  # Current state, recoverable with 'U'
         self.mask, self.removed = self.undo_stack.pop()  # Previous state
@@ -2241,7 +2407,7 @@ class _InteractiveSpectrumCleaner:
 
         # ##########  COMPUTATION  ##########
         if not self.redo_stack:
-            self._msg("Nothing to redo.")
+            self._msg("Nothing to redo.", 'warning_text')
             return
         self.undo_stack.append(self._snapshot())  # Current state, recoverable with 'u'
         self.mask, self.removed = self.redo_stack.pop()  # Last undone state
@@ -2281,7 +2447,7 @@ class _InteractiveSpectrumCleaner:
 
         # ##########  PLOTTING  ##########
         if not self.line_artists:
-            self._msg("No OB-type lines drawn (outside the spectrum, or show_lines=False).")
+            self._msg("No OB-type lines drawn (outside the spectrum, or show_lines=False).", 'warning_text')
             return
         visible = not self.line_artists[0].get_visible()  # Every line shares the same visibility
         for artist in self.line_artists:
@@ -2305,7 +2471,7 @@ class _InteractiveSpectrumCleaner:
 
         # ##########  OUTPUT  ##########
         if self.output_file is None:
-            self._msg("No output file given. Call rmvspec(..., output_file='file.txt') to save.")
+            self._msg("No output file given. Call rmvspec(..., output_file='file.txt') to save.", 'warning_text')
             return False
         return True
     #
@@ -2363,10 +2529,10 @@ class _InteractiveSpectrumCleaner:
         try:
             writespec((self.x[self.mask], self.y[self.mask]), self.output_file, overwrite=True)  # Replaced at every save
         except Exception as e:  # Never raise inside a Matplotlib callback
-            self._msg(f"Could not save the cleaned spectrum: {e}")
+            self._msg(f"Could not save the cleaned spectrum: {e}", 'error_text')
             return
         self._saved_mask = self.mask.copy()  # Autosave on closing only if the mask changes after this save
-        self._msg(f"Cleaned spectrum saved as '{self.output_file}'.")
+        self._msg(f"Cleaned spectrum saved as '{self.output_file}'.", 'success')
 
 
         # ##### FIGURE #####
@@ -2377,9 +2543,9 @@ class _InteractiveSpectrumCleaner:
                 artist.set_visible(False)  # Not shown in the saved figure
             try:
                 written_files = savefig_pkl(self.fig, self.base_path, formats=("png",), close=False)  # The window stays open
-                self._msg(f"Figure saved as {', '.join(repr(str(f)) for f in written_files)}.")
+                self._msg(f"Figure saved as {', '.join(repr(str(f)) for f in written_files)}.", 'success')
             except Exception as e:  # Never raise inside a Matplotlib callback
-                self._msg(f"Could not save the figure: {e}")
+                self._msg(f"Could not save the figure: {e}", 'error_text')
             finally:
                 for artist in hidden:
                     artist.set_visible(True)  # Shown again in the window
@@ -2417,7 +2583,7 @@ class _InteractiveSpectrumCleaner:
 
         # ##########  OUTPUT  ##########
         if not spans:
-            self._msg(f"No {suffix} spans available to export.")
+            self._msg("No removed spans to export." if suffix == "rmvspans" else "No pending selected spans to export.", 'warning_text')
             return
         if not self._has_output():
             return
@@ -2425,9 +2591,9 @@ class _InteractiveSpectrumCleaner:
         try:
             np.savetxt(export_path, np.asarray(_merge_ranges(spans)), fmt="%.6f", delimiter="\t", header="wave_min\twave_max", encoding="utf-8")  # Overlapping spans merged
         except OSError as e:
-            self._msg(f"Could not export the spans: {e}")
+            self._msg(f"Could not export the spans: {e}", 'error_text')
             return
-        self._msg(f"Spans exported to '{export_path}'.")
+        self._msg(f"Spans exported to '{export_path}'.", 'success')
 
 
     # ####################  EVENTS  ####################
@@ -2490,7 +2656,7 @@ class _InteractiveSpectrumCleaner:
                    'U' : self._redo,
                    'g' : self._toggle_grid,
                    'l' : self._toggle_lines,
-                   'h' : lambda: print(_RMVSPEC_HELP),
+                   'h' : lambda: print(_style_help(_RMVSPEC_HELP)),
                    's' : lambda: self._save_spectrum(png=False),
                    'S' : lambda: self._save_spectrum(png=True),
                    'd' : lambda: self._export_spans(self.removed, "rmvspans"),
@@ -2575,7 +2741,7 @@ class _InteractiveSpectrumCleaner:
 
 
         # ##### OPTION 2: INTERACTIVE BACKEND #####
-        print(_RMVSPEC_HELP)  # Keyboard shortcuts printed when the window opens
+        print(_style_help(_RMVSPEC_HELP))  # Keyboard shortcuts printed when the window opens
         try:
             plt.show(block=True)  # Returns when the window is closed
         finally:
@@ -3076,6 +3242,7 @@ def _fit_function(
 
 
     # ##### PANORAMA #####
+    from ..package.package_style import _caller_stacklevel, _PanoramaUserWarning
     from ..units.units_support import _check_bool, _check_integer, _check_real, _check_string
 
 
@@ -3114,7 +3281,7 @@ def _fit_function(
         return LSQUnivariateSpline(x, y, knots, bbox=[wmin, wmax], k=k)  # Least-squares spline with fixed knots
     except ValueError:  # Schoenberg-Whitney conditions not satisfied (pieces without sample points)
         if not quiet:
-            warnings.warn(f"Some of the {order} equal spline pieces have no sample points; knots placed at sample quantiles instead.", stacklevel=2)
+            warnings.warn(f"Some of the {order} equal spline pieces have no sample points; knots placed at sample quantiles instead.", _PanoramaUserWarning, stacklevel=_caller_stacklevel())  # Points to the line of the user
         knots = np.unique(np.quantile(x, np.linspace(0., 1., order + 1)[1:-1]))  # Same number of points in every piece
         knots = knots[(knots > x[0]) & (knots < x[-1])]  # Interior knots only
         return LSQUnivariateSpline(x, y, knots, bbox=[wmin, wmax], k=k)
@@ -3214,8 +3381,13 @@ def _fit_continuum(
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     import numpy as np
     import warnings
+
+
+    # ##### PANORAMA #####
+    from ..package.package_style import _caller_stacklevel, _PanoramaUserWarning
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -3274,7 +3446,7 @@ def _fit_continuum(
         if not new.any():
             break  # Converged
         elif (good & ~new).sum() < ncoef:
-            warnings.warn("Rejection stopped: too few sample points would remain for the fit.", stacklevel=2)
+            warnings.warn("Rejection stopped: too few sample points would remain for the fit.", _PanoramaUserWarning, stacklevel=_caller_stacklevel())  # Points to the line of the user
             break
         #
         rejected |= new  # Rejected points stay rejected
@@ -3415,6 +3587,7 @@ def _output_spectrum(
 
 
     # ##### PANORAMA #####
+    from ..package.package_style import _caller_stacklevel, _PanoramaUserWarning
     from ..units.units_support import _check_bool, _check_string
 
 
@@ -3448,7 +3621,7 @@ def _output_spectrum(
     #
     bad = continuum <= 0  # The ratio is undefined or meaningless there
     if bad.any():
-        warnings.warn(f"Continuum <= 0 at {int(bad.sum())} pixel(s); ratio set to NaN there.", stacklevel=2)
+        warnings.warn(f"Continuum <= 0 at {int(bad.sum())} pixel(s); ratio set to NaN there.", _PanoramaUserWarning, stacklevel=_caller_stacklevel())  # Points to the line of the user
     with np.errstate(divide="ignore", invalid="ignore"):  # Divisions by zero are set to NaN just below
         output = data / continuum  # Normalized flux
     output[bad] = np.nan
@@ -4000,24 +4173,24 @@ class _ContinuumFit:
 
         # ##### PANORAMA #####
         from ...spec import writespec
+        from ..units.units_support import _check_instance
 
 
         # ##########  INPUTS VALIDATION  ##########
         # ##### VALUES #####
+        output_file = _check_instance(output_file, "output_file", "Output file", Path, "a pathlib.Path (already validated by 'normspec')", allow_none=True)
         if output_file is not None:
-            if not isinstance(output_file, Path):
-                raise TypeError(f"Output file 'output_file' must be a pathlib.Path (already validated by 'normspec') or None. Got {type(output_file).__name__}.")
             _spectrum_file_format(output_file)
 
 
         # ##########  OUTPUT  ##########
         if output_file is None:
-            print("No 'output_file' given: nothing saved.")
+            _tool_message("normspec", "No 'output_file' given: nothing saved.", 'warning_text')
         elif self.result is None:
-            print("No continuum fitted yet: nothing saved.")
+            _tool_message("normspec", "No continuum fitted yet: nothing saved.", 'warning_text')
         else:
             writespec((self.wave, self.result), output_file, overwrite=True, header=self._header())  # Replaced at every save; the header describes the fit
-            print(f"Saved {self.output_type} spectrum to '{output_file}'.")
+            _tool_message("normspec", f"Saved {self.output_type} spectrum to '{output_file}'.", 'success')
 
 
 
@@ -4095,16 +4268,14 @@ class _InteractiveNormalization:
 
 
         # ##### PANORAMA #####
-        from ..units.units_support import _check_bool
+        from ..units.units_support import _check_bool, _check_instance
 
 
         # ##########  INPUTS VALIDATION  ##########
         # ##### VALUES #####
-        if not isinstance(fit, _ContinuumFit):
-            raise TypeError(f"Continuum fit 'fit' must be a _ContinuumFit. Got {type(fit).__name__}.")
+        fit = _check_instance(fit, "fit", "Continuum fit", _ContinuumFit, "a _ContinuumFit")
         #
-        if output_file is not None and not isinstance(output_file, Path):
-            raise TypeError(f"Output file 'output_file' must be a pathlib.Path (already validated by 'normspec') or None. Got {type(output_file).__name__}.")
+        output_file = _check_instance(output_file, "output_file", "Output file", Path, "a pathlib.Path (already validated by 'normspec')", allow_none=True)
         #
         _check_bool(markrej, "markrej", "Mark rejected points flag")
 
@@ -4153,7 +4324,7 @@ class _InteractiveNormalization:
         interactive = _check_interactive_backend("normspec")  # Warns if the backend cannot receive events
         self._build_figure()
         if interactive:
-            print(_NORMSPEC_HELP)  # Controls printed when the window opens
+            print(_style_help(_NORMSPEC_HELP))  # Controls printed when the window opens
         self._refit()  # Initial automatic fit
         if interactive:
             plt.show(block=True)  # Returns when the window is closed, also in IPython / Jupyter, where a plain 'plt.show' does not block
@@ -4248,7 +4419,7 @@ class _InteractiveNormalization:
         try:
             self.fit._fit()
         except ValueError as e:  # Never raise inside a Matplotlib callback: the previous continuum is kept
-            print(f"Continuum fit failed: {e}")
+            _tool_message("normspec", f"Continuum fit failed: {e}", 'error_text')
         self._update_plot()
     #
     def _update_plot(
@@ -4397,13 +4568,13 @@ class _InteractiveNormalization:
         # ##### MANUAL CONTINUUM #####
         if key == "enter":
             if not self.manual_artists:
-                print("No manual continuum points selected.")
+                _tool_message("normspec", "No manual continuum points selected.", 'warning_text')
                 return
             points = np.array([a.get_data() for a in self.manual_artists], dtype=float).reshape(-1, 2)  # One (x, y) row per manual point
             try:
                 fit._fit_manual(points[:, 0], points[:, 1])
             except ValueError as e:  # E.g. fewer than two different wavelengths
-                print(e)
+                _tool_message("normspec", str(e), 'error_text')
                 return
             self._update_plot()
 
@@ -4421,7 +4592,7 @@ class _InteractiveNormalization:
                 fit.order -= 1
                 self._refit()
             else:
-                print("Order is already 1.")
+                _tool_message("normspec", "Order is already 1.", 'warning_text')
         #
         elif key in _FUNCTION_KEYS:
             fit.function = _FUNCTION_KEYS[key]
@@ -4431,10 +4602,10 @@ class _InteractiveNormalization:
         # ##### SAMPLE REGIONS #####
         elif key == "s":
             if event.inaxes not in (self.ax, self.axn):
-                print("Place the cursor inside the plot to mark a sample region.")
+                _tool_message("normspec", "Place the cursor inside the plot to mark a sample region.", 'warning_text')
             elif self.sample_start is None:  # First press: start of the region
                 self.sample_start = event.xdata
-                print(f"Sample region starts at {event.xdata:.3f}: press 's' again at the other end.")
+                _tool_message("normspec", f"Sample region starts at {event.xdata:.3f}: press 's' again at the other end.", 'info')
             else:  # Second press: end of the region
                 fit._add_sample_region(float(self.sample_start), float(event.xdata))
                 self.sample_start = None
@@ -4466,13 +4637,13 @@ class _InteractiveNormalization:
             try:
                 fit._save(self.output_file)
             except Exception as e:  # Never raise inside a Matplotlib callback
-                print(f"Could not save the output spectrum: {e}")
+                _tool_message("normspec", f"Could not save the output spectrum: {e}", 'error_text')
         #
         elif key == "q":
             plt.close(self.fig)  # Matplotlib's 'q' shortcut is disabled in this window
         #
         elif key == "?":
-            print(_NORMSPEC_HELP)
+            print(_style_help(_NORMSPEC_HELP))
     #
     def _on_close(
                   self,
@@ -4530,11 +4701,11 @@ class _InteractiveNormalization:
         # ##########  COMPUTATION  ##########
         fit = self.fit
         if fit.mode != "auto" or event.inaxes is not self.ax:
-            print("Place the cursor in the upper panel (automatic fit) to delete / undelete points.")
+            _tool_message("normspec", "Place the cursor in the upper panel (automatic fit) to delete / undelete points.", 'warning_text')
             return
         candidates = np.flatnonzero(~fit.deleted if delete else fit.deleted)  # Kept points to delete, or deleted points to restore
         if candidates.size == 0:
-            print("No points to delete." if delete else "No deleted points.")
+            _tool_message("normspec", "No points to delete." if delete else "No deleted points.", 'warning_text')
             return
         disp                 = self.ax.transData.transform(np.column_stack([fit.x_s[candidates], fit.y_s[candidates]]))  # Display (pixel) coordinates: wavelength and flux scales are comparable
         nearest              = candidates[np.argmin(np.hypot(disp[:, 0] - event.x, disp[:, 1] - event.y))]  # Closest to the cursor

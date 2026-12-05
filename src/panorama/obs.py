@@ -657,9 +657,12 @@ def estimate_exposure(
           in which SNR ∝ sqrt(t):
                 t_final = t_init * (snr_target / snr_init)^2
 
-        - For faint targets, bright sky or short exposures, which correspond
-          to the read-out and sky-noise dominated regimes, the SNR grows more
-          slowly than sqrt(t). The exposure time is therefore underestimated.
+        - The sky background and the dark current lower the SNR but keep its
+          sqrt(t) dependence. In contrast, for faint targets or short
+          exposures the read-out noise dominates, and the SNR grows faster
+          than sqrt(t), up to SNR ∝ t. The estimate then overestimates the
+          exposure time if 't_init' is shorter than 't_final', and
+          underestimates it if 't_init' is longer.
 
         - The reference exposure should be taken under similar conditions of
           airmass, seeing, Moon and instrument setup. Otherwise, it must be
@@ -738,8 +741,11 @@ def estimate_SNR(
           in which SNR ∝ sqrt(t):
                 snr_final = snr_init * sqrt(t_final / t_init)
 
-        - In the read-out or sky-noise dominated regimes, the SNR is
-          overestimated.
+        - The sky background and the dark current keep the sqrt(t)
+          dependence. In the read-out-noise dominated regime (faint targets,
+          short exposures), the SNR grows faster than sqrt(t), up to
+          SNR ∝ t. The estimate then underestimates the SNR if 't_final' is
+          longer than 't_init', and overestimates it if 't_final' is shorter.
 
         - The inverse function is 'estimate_exposure'.
     """
@@ -971,6 +977,7 @@ def fits_catalog(
 
     # ##### PANORAMA #####
     from .support.obs.obs_support import _compute_obs_night, _get_header_value, _INSTRUMENTS
+    from .support.package.package_style import _PanoramaUserWarning
     from .support.prismas.prismas_support import _check_directory
     from .support.tex.tex_support import _check_output_file
     from .support.units.units_support import _check_string
@@ -989,7 +996,7 @@ def fits_catalog(
     if output_file.suffix.lower() != ".csv":
         raise ValueError(f"Output catalog 'output_file' must have a .csv extension. Got '{output_file.name}'.")
     elif output_file.exists():
-        warnings.warn(f"Output catalog '{output_file}' already exists and will be overwritten.", stacklevel=2)
+        warnings.warn(f"Output catalog '{output_file}' already exists and will be overwritten.", _PanoramaUserWarning, stacklevel=2)
 
 
     # ####################  PARAMETERS  ####################
@@ -1011,7 +1018,7 @@ def fits_catalog(
     fits_files = sorted(set(folder.rglob(pattern)))  # Recursive search; set() removes duplicates, sorted() gives a reproducible order
 
     if not fits_files:
-        warnings.warn(f"No FITS files matching the pattern '{pattern}' were found in '{folder}'.", stacklevel=2)
+        warnings.warn(f"No FITS files matching the pattern '{pattern}' were found in '{folder}'.", _PanoramaUserWarning, stacklevel=2)
 
 
     # ##########  HEADERS  ##########
@@ -1089,12 +1096,13 @@ def fits_catalog(
             except Exception as e:  # Non-fatal: the record is kept with NaN barycentric values
                 warnings.warn(
                               f"Could not compute barycentric correction for '{f.name}' (barycentric values set to NaN): {e}",
+                              _PanoramaUserWarning,
                               stacklevel=2
                              )
             records.append(record)
 
         except Exception as e:  # Unreadable or corrupt file: skipped, the loop goes on
-            warnings.warn(f"Error reading '{f.name}' (file skipped): {e}", stacklevel=2)
+            warnings.warn(f"Error reading '{f.name}' (file skipped): {e}", _PanoramaUserWarning, stacklevel=2)
 
 
     # ##########  CATALOG  ##########
@@ -1479,7 +1487,7 @@ def visibility(
 
                 - 'moon_illumination' : float
                     Illuminated fraction of the Moon at midnight
-                    (the Sun’s lower culmination on the local meridian),
+                    (the Sun's lower culmination on the local meridian),
                     in percent (0-100).
 
                 - 'events' : dict[str, str | None]
@@ -1535,7 +1543,7 @@ def visibility(
 
                         - 'moon_sep' : float
                             Separation from the Moon at midnight
-                            (the Sun’s lower culmination on the local meridian),
+                            (the Sun's lower culmination on the local meridian),
                             in degrees.
 
                 - 'fig' : Figure
@@ -2589,8 +2597,8 @@ def periodic_event(
               min. For this reason, JD epochs are converted.
 
             - The uncertainty of the predicted times grows with the number of
-              cycles, and linearly for large E: σ_T(E) ≈ sqrt(σ_T0^2 + E^2
-              σ_P^2).
+              cycles, and linearly for large E:
+                    σ_T(E) ≈ sqrt(σ_T0^2 + E^2 σ_P^2)
 
     ----------
     References
@@ -3139,6 +3147,12 @@ def obs_phase_night(
               'periodic_event' use the same definitions of dark time and
               observable window.
 
+            - The window runs from the first to the last crossing of
+              'min_alt' within the dark time. If the target sinks below
+              'min_alt' and rises again within the same night (e.g. a
+              circumpolar target in a long winter night), the gap between
+              both parts is counted as covered.
+
             - Where the Sun never reaches -18 deg (summer at high
               latitudes), a warning is issued and the night is reported as
               not observable. Where it stays below -18 deg during the whole
@@ -3155,6 +3169,12 @@ def obs_phase_night(
             - The lower panel shows the cumulative phase coverage of all the
               nights, which indicates whether a campaign samples the whole
               orbit (e.g. for SB2 disentangling or light-curve coverage).
+
+    ----------
+    References
+    ----------
+        - Eastman, J., Siverd, R. & Gaudi, B. S. 2010, PASP, 122, 935.
+        - Morris, B. M., Tollerud, E., Sipőcz, B. et al. 2018, AJ, 155, 128.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -3169,6 +3189,7 @@ def obs_phase_night(
 
     # ##### PANORAMA #####
     from .support.obs.obs_support import _bjd_tdb, _check_epochs, _check_min_alt, _check_period, _check_times, _coord, _draw_phase_range, _get_observer, _is_event, _mean_midnight, _phases, _reference_epochs, _solar_midnight
+    from .support.package.package_style import _PanoramaUserWarning
     from .support.units.units_support import _check_bool
 
 
@@ -3239,7 +3260,7 @@ def obs_phase_night(
         if not (_is_event(night_start) and _is_event(night_end)) and polar_night:  # Dark during the whole day: ±12 h around midnight
             night_start, night_end = midnight - 12 * u.hour, midnight + 12 * u.hour
         elif not (_is_event(night_start) and _is_event(night_end)):  # The Sun never reaches -18 deg
-            warnings.warn(f"The Sun does not reach -18 deg on the night of {night}; the night is reported as not observable.", stacklevel=2)
+            warnings.warn(f"The Sun does not reach -18 deg on the night of {night}; the night is reported as not observable.", _PanoramaUserWarning, stacklevel=2)
             phases_per_night.append([None, None])  # Same placeholders as a night without observable window
             full_per_night.append(False)
             times_per_night_plot.append([None, None])
@@ -3914,6 +3935,7 @@ def binaralt(
 
     # ##### PANORAMA #####
     from .support.obs.obs_support import _BinarAltRequestHandler, _WeatherService
+    from .support.package.package_style import _style
     from .support.units.units_support import _check_bool
 
 
@@ -3941,18 +3963,18 @@ def binaralt(
     # ####################  OUTPUT  ####################
     # ##########  OPTION 1: FOREGROUND  ##########
     if block:
-        print(f"\tBinarAlt: serving at {url} (Ctrl+C to stop)")
+        print(f"\t{_style('BinarAlt:', 'title')} serving at {_style(url, 'header')} {_style('(Ctrl+C to stop)', 'note')}")
         webbrowser.open(url)  # Default web browser
         try:
             server.serve_forever()  # Runs until interrupted by the user
         except KeyboardInterrupt:
-            print("\n\tBinarAlt: shutting down server...")
+            print(f"\n\t{_style('BinarAlt:', 'title')} shutting down server...")
         finally:
             server.server_close()  # Release the port
 
 
     # ##########  OPTION 2: BACKGROUND  ##########
     else:
-        print(f"\tBinarAlt: serving at {url} (stops with the Python session)")
+        print(f"\t{_style('BinarAlt:', 'title')} serving at {_style(url, 'header')} {_style('(stops with the Python session)', 'note')}")
         threading.Thread(target=server.serve_forever, daemon=True).start()  # Daemon thread: stops with the Python session
         webbrowser.open(url)

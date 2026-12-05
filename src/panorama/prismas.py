@@ -266,6 +266,7 @@ def find_models(
 
 
     # ##### PANORAMA #####
+    from .support.package.package_style import _PanoramaUserWarning, _style
     from .support.prismas.prismas_support import _check_criterion, _check_directory, _check_grid, _format_value, _grid_registry, _locate_files, _PARAM_TOL, _passes, _read_catalog
     from .support.tex.tex_support import _check_output_file
     from .support.units.units_support import _check_bool
@@ -365,10 +366,10 @@ def find_models(
         missing    = [m['model'] for m in models if not m['files']]
         incomplete = [m['model'] for m in models if 0 < len(m['files']) < n_ext]
         if missing:
-            warnings.warn(f"{len(missing)} of the {len(models)} selected model(s) have no file in 'modeldir' ('{modeldir}') (e.g. '{missing[0]}').", stacklevel=2)
+            warnings.warn(f"{len(missing)} of the {len(models)} selected model(s) have no file in 'modeldir' ('{modeldir}') (e.g. '{missing[0]}').", _PanoramaUserWarning, stacklevel=2)
         if incomplete:
             not_copied = " and are not copied to 'output_dir'" if output_dir is not None else ''
-            warnings.warn(f"{len(incomplete)} of the {len(models)} selected model(s) lack some of their files ({', '.join(grid_info['extensions'])}) in 'modeldir' ('{modeldir}'){not_copied} (e.g. '{incomplete[0]}').", stacklevel=2)
+            warnings.warn(f"{len(incomplete)} of the {len(models)} selected model(s) lack some of their files ({', '.join(grid_info['extensions'])}) in 'modeldir' ('{modeldir}'){not_copied} (e.g. '{incomplete[0]}').", _PanoramaUserWarning, stacklevel=2)
 
 
     # ####################  OUTPUT  ####################
@@ -392,7 +393,8 @@ def find_models(
 
     # ##########  SUMMARY  ##########
     if verbose:
-        print(f"\n{len(models)} {grid} model(s) selected from the {grid_info['name']} catalog")
+        title = f"{len(models)} {grid} model(s) selected from the {grid_info['name']} catalog"
+        print(f"\n{_style(title, 'title')}")
 
 
         # ##### TABLE #####
@@ -402,8 +404,8 @@ def find_models(
             width  = max(len("model"), max(len(m['model']) for m in models[:max_rows]))
             found  = "  found in 'modeldir'" if modeldir is not None else ''
             header = f"  {'Teff':>7} {'logg':>5} {grid_info['met_label']:>7} {'alpha':>6} {'C':>6}  {'model':<{width}}{found}".rstrip()
-            print(header)
-            print("  " + "-" * (len(header) - 2))
+            print(_style(header, 'header'))
+            print("  " + _style("-" * (len(header) - 2), 'note'))
             for m in models[:max_rows]:
                 if modeldir is None:
                     found_text = ''
@@ -413,14 +415,15 @@ def find_models(
                     found_text = "  -"
                 print(f"  {m['teff']:>7.0f} {m['logg']:>5.2f} {m['met']:>7.3f} {_format_value(m['alpha'], '6.2f'):>6} {_format_value(m['carbon'], '6.2f'):>6}  {m['model']:<{width}}{found_text}".rstrip())
             if len(models) > max_rows:
-                print(f"  ... and {len(models) - max_rows} more model(s) (see the returned list)")
+                print("  " + _style(f"... and {len(models) - max_rows} more model(s) (see the returned list)", 'note'))
 
 
         # ##### FILES #####
         if output_file is not None:
-            print(f"\n  Model names written to : {output_file}")
+            print(f"\n  {_style('Model names written to :', 'success')} {output_file}")
         if output_dir is not None:
-            print(f"  {len(copied_models)} complete model(s) ({len(copied_files)} file(s)) copied to : {output_dir}")
+            copied_label = f"{len(copied_models)} complete model(s) ({len(copied_files)} file(s)) copied to :"
+            print(f"  {_style(copied_label, 'success')} {output_dir}")
 
 
     # ##########  RESULTS  ##########
@@ -715,7 +718,7 @@ def needed_models(
     ----------
         - Abdul-Masih, M., Sana, H., Conroy, K. E. et al. 2020, A&A, 636, A59.
         - Galán-Diéguez, D., Abdul-Masih, M., Allende Prieto, C. et al. 2026,
-          arXiv:2609.15331.
+          A&A, 715, A80.
         - Lanz, T. & Hubeny, I. 2003, ApJS, 146, 417.
         - Lanz, T. & Hubeny, I. 2007, ApJS, 169, 83.
     """
@@ -730,6 +733,7 @@ def needed_models(
 
 
     # ##### PANORAMA #####
+    from .support.package.package_style import _PanoramaUserWarning, _style
     from .support.prismas.prismas_support import _allocated_cores, _check_directory, _check_grid, _decode_spamms, _DUMMY_TEFF, _grid_registry, _match_key, _message_block, _PARAM_TOL, _plot_needed_models, _run_spamms, _short_list, _sort_key, _SPAMMS_SCRIPTS
     from .support.tex.tex_support import _check_input_file, _check_output_file, _check_path
     from .support.units.units_support import _check_bool
@@ -803,7 +807,7 @@ def needed_models(
     # ####################  COMPUTATION  ####################
     # ##########  SPAMMS RUNS  ##########
     if verbose:
-        print(f"SPAMMS grid check ('-c', {_allocated_cores()} cores) of {len(input_files)} input file(s)")
+        print(_style(f"SPAMMS grid check ('-c', {_allocated_cores()} cores) of {len(input_files)} input file(s)", 'title'))
     name_width      = max(len(f.name) for f in input_files)  # Columns of the progress lines
     script_width    = max(len(p.name) for p in run_scripts.values())
     count_width     = len(str(len(input_files)))
@@ -817,12 +821,16 @@ def needed_models(
         if run['entries'] is None:
             errors[input_file.name] = run['error']
             status                  = "FAILED"
+            status_kind             = 'error_text'
         else:
             results_dict['per_file'][input_file.name] = run['entries']
             needed.update(run['entries'])
-            status = f"{len(run['entries'])} missing grid point(s)"
-        if verbose:
-            print(f"  [{n:>{count_width}}/{len(input_files)}]  {input_file.name:<{name_width}}  {run_scripts[input_file].name:<{script_width}}  {status:<26}  {len(run['warnings'])} SPAMMS warning(s)")
+            status      = f"{len(run['entries'])} missing grid point(s)"
+            status_kind = 'success'
+        if verbose:  # Fields padded before styling, so that the columns stay aligned
+            counter       = _style(f"[{n:>{count_width}}/{len(input_files)}]", 'note')
+            warnings_text = _style(f"{len(run['warnings'])} SPAMMS warning(s)", 'warning_text' if run['warnings'] else 'plain')
+            print(f"  {counter}  {input_file.name:<{name_width}}  {run_scripts[input_file].name:<{script_width}}  {_style(f'{status:<26}', status_kind)}  {warnings_text}")
 
 
     # ##### SPAMMS WARNINGS AND FAILURES #####
@@ -830,19 +838,19 @@ def needed_models(
     # (Python warnings may be filtered or shown only once per session), and issued as one Python warning per input file otherwise
     if len(errors) == len(input_files):  # Nothing to analyze: the reasons go in the exception, whatever 'verbose'
         if verbose and spamms_warnings:
-            print("\n" + _message_block(spamms_warnings, "SPAMMS warnings"))
+            print("\n" + _message_block(spamms_warnings, "SPAMMS warnings", kind='warning'))
         raise RuntimeError(f"SPAMMS grid check failed for every input file ({len(input_files)}).\n" + _message_block({name: [error] for name, error in errors.items()}, "Reason of each failure"))
     elif verbose:
         if spamms_warnings:
-            print("\n" + _message_block(spamms_warnings, "SPAMMS warnings"))
+            print("\n" + _message_block(spamms_warnings, "SPAMMS warnings", kind='warning'))
         if errors:
-            print("\n" + _message_block({name: [error] for name, error in errors.items()}, "SPAMMS failures, input files skipped"))
+            print("\n" + _message_block({name: [error] for name, error in errors.items()}, "SPAMMS failures, input files skipped", kind='error'))
     else:
         for file_name, messages in spamms_warnings.items():
             extra = f" (and {len(messages) - 1} more)" if len(messages) > 1 else ''
-            warnings.warn(f"SPAMMS issued {len(messages)} warning(s) for '{file_name}': {messages[0]}{extra}", stacklevel=2)
+            warnings.warn(f"SPAMMS issued {len(messages)} warning(s) for '{file_name}': {messages[0]}{extra}", _PanoramaUserWarning, stacklevel=2)
         for file_name, error in errors.items():
-            warnings.warn(f"SPAMMS grid check failed for '{file_name}' (input file skipped): {error}.", stacklevel=2)
+            warnings.warn(f"SPAMMS grid check failed for '{file_name}' (input file skipped): {error}.", _PanoramaUserWarning, stacklevel=2)
     needed = sorted(needed)
 
 
@@ -857,7 +865,7 @@ def needed_models(
         else:
             decoded[name] = params
     if results_dict['invalid']:
-        warnings.warn(f"{len(results_dict['invalid'])} grid entr{'y does' if len(results_dict['invalid']) == 1 else 'ies do'} not follow the SPAMMS naming of the '{grid}' grid (e.g. '{results_dict['invalid'][0]}').", stacklevel=2)
+        warnings.warn(f"{len(results_dict['invalid'])} grid entr{'y does' if len(results_dict['invalid']) == 1 else 'ies do'} not follow the SPAMMS naming of the '{grid}' grid (e.g. '{results_dict['invalid'][0]}').", _PanoramaUserWarning, stacklevel=2)
 
 
     # ##########  MODEL ATMOSPHERES  ##########
@@ -921,20 +929,22 @@ def needed_models(
 
     # ##########  SUMMARY  ##########
     if verbose:
+        # (label, value, names listed after the value, style of a non-zero value)
         rows = [
-                ("Grid entries needed", len(needed), []),
-                ("  In the grid", len(results_dict['models']), []),
-                ("  Not in the grid", len(results_dict['not_in_grid']), results_dict['not_in_grid']),
-                ("  Dummy", len(results_dict['dummy']), []),
-                ("  Invalid", len(results_dict['invalid']), results_dict['invalid']),
+                ("Grid entries needed", len(needed), [], 'plain'),
+                ("  In the grid", len(results_dict['models']), [], 'plain'),
+                ("  Not in the grid", len(results_dict['not_in_grid']), results_dict['not_in_grid'], 'warning_text'),
+                ("  Dummy", len(results_dict['dummy']), [], 'plain'),
+                ("  Invalid", len(results_dict['invalid']), results_dict['invalid'], 'warning_text'),
                ]
         if errors:
-            rows.append(("SPAMMS failures", len(errors), list(errors)))
-        label_width = max(len(label) for label, _, _ in rows)
-        value_width = max(len(str(value)) for _, value, _ in rows)
+            rows.append(("SPAMMS failures", len(errors), list(errors), 'error_text'))
+        label_width = max(len(label) for label, _, _, _ in rows)
+        value_width = max(len(str(value)) for _, value, _, _ in rows)
         print()
-        for label, value, names in rows:
-            print(f"{label:<{label_width}} : {value:>{value_width}}" + (f"  ({_short_list(names)})" if names else ''))
+        for label, value, names, kind in rows:  # Fields padded before styling, so that the columns stay aligned
+            value_text = _style(f"{value:>{value_width}}", kind if value else 'plain')
+            print(f"{_style(f'{label:<{label_width}}', 'header')} : {value_text}" + (f"  ({_short_list(names)})" if names else ''))
 
 
         # ##### FILES #####
@@ -942,7 +952,7 @@ def needed_models(
         file_width = max(len(label) for label, _ in files)
         print()
         for label, path in files:
-            print(f"{label:<{file_width}} : {path}")
+            print(f"{_style(f'{label:<{file_width}}', 'success')} : {path}")
 
 
     # ##########  RESULTS  ##########
@@ -1178,6 +1188,7 @@ def rename_tars(
 
 
     # ##### PANORAMA #####
+    from .support.package.package_style import _PanoramaUserWarning, _style
     from .support.prismas.prismas_support import _archive_name, _check_directory, _check_grid, _check_ncores, _decode_model, _decode_spamms, _format_value, _grid_registry, _rename_archive, _run_parallel, _sort_key
     from .support.units.units_support import _check_bool, _check_real
 
@@ -1191,7 +1202,7 @@ def rename_tars(
     #
     vmic = _check_real(vmic, "vmic", "Microturbulence", unit="in km/s", constraint="non-negative")
     if vmic != int(vmic):
-        warnings.warn(f"Microturbulence 'vmic' = {vmic} km/s is not an integer; as in 'prismas.py', only its integer part is used in the names ('_V{int(vmic)}').", stacklevel=2)
+        warnings.warn(f"Microturbulence 'vmic' = {vmic} km/s is not an integer; as in 'prismas.py', only its integer part is used in the names ('_V{int(vmic)}').", _PanoramaUserWarning, stacklevel=2)
     vmic = int(vmic)  # Integer part, as in 'prismas.py'
     #
     recursive = _check_bool(recursive, "recursive", "Recursive search flag")
@@ -1275,7 +1286,7 @@ def rename_tars(
                          })
                 tagged.append(a)
     if tagged:
-        warnings.warn(f"{len(tagged)} archive(s) of different subgrids of the {grid_info['name']} grid share the same stellar parameters and would get the same name; the subgrid tag is appended to their names (e.g. '{tagged[0]['target'].name}').", stacklevel=2)
+        warnings.warn(f"{len(tagged)} archive(s) of different subgrids of the {grid_info['name']} grid share the same stellar parameters and would get the same name; the subgrid tag is appended to their names (e.g. '{tagged[0]['target'].name}').", _PanoramaUserWarning, stacklevel=2)
 
 
     # ##### SAME SUBGRID #####
@@ -1336,27 +1347,37 @@ def rename_tars(
     # ####################  OUTPUT  ####################
     # ##########  SUMMARY  ##########
     counts = {status: sum(a['status'] == status for a in archives) for status in ("renamed", "dry_run", "done", "exists", "skipped", "error")}
-    print(f"\n{len(archives)} {grid} archive(s) found in {tardir} (vmic = {vmic} km/s)")
+    status_kinds = {  # Style of each status (and of its reason) in the summary
+                    'renamed' : 'success',
+                    'dry_run' : 'info',
+                    'done'    : 'note',
+                    'exists'  : 'warning_text',
+                    'skipped' : 'warning_text',
+                    'error'   : 'error_text',
+                   }
+    print(f"\n{_style(f'{len(archives)} {grid} archive(s) found in {tardir} (vmic = {vmic} km/s)', 'title')}")
 
 
     # ##### TABLE #####
     if archives:
         header = f"  {'Teff':>7} {'logg':>5} {grid_info['met_label']:>7} {'alpha':>6} {'C':>6}  {'status':<8}  source -> target"
-        print(header)
-        print("  " + "-" * (len(header) + 30))
-        for a in archives:
-            reason = f"  [{a['reason']}]" if a['reason'] else ''
-            print(f"  {a['teff']:>7.0f} {a['logg']:>5.2f} {a['met']:>7.3f} {_format_value(a['alpha'], '6.2f'):>6} {_format_value(a['carbon'], '6.2f'):>6}  {a['status']:<8}  {a['source'].relative_to(tardir)} -> {a['target'].name}{reason}")
+        print(_style(header, 'header'))
+        print("  " + _style("-" * (len(header) + 30), 'note'))
+        for a in archives:  # Status padded before styling, so that the columns stay aligned
+            kind   = status_kinds[a['status']]
+            reason = "  " + _style(f"[{a['reason']}]", kind) if a['reason'] else ''
+            status = _style(f"{a['status']:<8}", kind)
+            print(f"  {a['teff']:>7.0f} {a['logg']:>5.2f} {a['met']:>7.3f} {_format_value(a['alpha'], '6.2f'):>6} {_format_value(a['carbon'], '6.2f'):>6}  {status}  {a['source'].relative_to(tardir)} -> {a['target'].name}{reason}")
 
 
     # ##### COUNTS #####
-    print("\n  " + ", ".join(f"{n} {status}" for status, n in counts.items() if n))
+    print("\n  " + ", ".join(_style(f"{n} {status}", status_kinds[status]) for status, n in counts.items() if n))
     if jobs:
         print(f"  Processed with {n_workers} parallel worker(s)" + (" (self-tuned)." if tuned else "."))
     if dry_run:
-        print("  Dry run: no file was modified.")
+        print("  " + _style("Dry run: no file was modified.", 'info'))
     elif output_dir is not None:
-        print(f"  Renamed archives written to : {output_dir}")
+        print(f"  {_style('Renamed archives written to :', 'success')} {output_dir}")
 
 
     # ##########  RESULTS  ##########

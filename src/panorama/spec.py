@@ -144,6 +144,7 @@ def readspec(
 
 
     # ##### PANORAMA #####
+    from .support.package.package_style import _PanoramaUserWarning
     from .support.spec.spec_support import _read_ascii, _read_fits, _spectrum_file_format
     from .support.tex.tex_support import _check_input_file
 
@@ -179,7 +180,7 @@ def readspec(
     #
     flux_bad = np.count_nonzero(~np.isfinite(flux))  # Non-finite fluxes (e.g. masked pixels) are kept
     if flux_bad:
-        warnings.warn(f"Flux array of spectrum file '{file}' contains {flux_bad} non-finite value(s).", stacklevel=2)
+        warnings.warn(f"Flux array of spectrum file '{file}' contains {flux_bad} non-finite value(s).", _PanoramaUserWarning, stacklevel=2)
 
 
     # ##########  ORDERING  ##########
@@ -325,6 +326,7 @@ def writespec(
 
 
     # ##### PANORAMA #####
+    from .support.package.package_style import _PanoramaUserWarning
     from .support.spec.spec_support import _load_spectrum, _spectrum_file_format
     from .support.tex.tex_support import _check_output_file
     from .support.units.units_support import _check_bool, _check_string
@@ -362,7 +364,7 @@ def writespec(
     #
     flux_bad = np.count_nonzero(~np.isfinite(flux))
     if flux_bad:
-        warnings.warn(f"Flux array of the spectrum 'spec' contains {flux_bad} non-finite value(s); they are written as they are.", stacklevel=2)
+        warnings.warn(f"Flux array of the spectrum 'spec' contains {flux_bad} non-finite value(s); they are written as they are.", _PanoramaUserWarning, stacklevel=2)
 
 
     # ##########  ORDERING  ##########
@@ -532,19 +534,17 @@ def plotspec(
 
     # ##### PANORAMA #####
     from .support.spec.spec_support import _check_wave_lim, _draw_spectral_lines, _load_spectrum, _SpectrumToggle
-    from .support.units.units_support import _check_bool
+    from .support.units.units_support import _check_bool, _check_instance
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(spec, (list, tuple, str, os.PathLike)):
-        raise TypeError(f"Spectra to plot 'spec' must be a (wave, flux) tuple, a path (str or pathlib.Path) or a list of them. Got {type(spec).__name__}.")
+    spec  = _check_instance(spec, "spec", "Spectra to plot", (list, tuple, str, os.PathLike), "a (wave, flux) tuple, a path (str or pathlib.Path) or a list of them")
     items = spec if isinstance(spec, list) else [spec]  # A single spectrum is treated as a list of one
     if not items:
         raise ValueError("Spectra to plot 'spec' must contain at least one spectrum. Got an empty list.")
     for i, item in enumerate(items):
-        if not isinstance(item, (tuple, str, os.PathLike)):
-            raise TypeError(f"Spectrum 'spec[{i}]' must be a (wave, flux) tuple or a path (str or pathlib.Path) to a spectrum file. Got {type(item).__name__}.")
+        _check_instance(item, f"spec[{i}]", "Spectrum", (tuple, str, os.PathLike), "a (wave, flux) tuple or a path (str or pathlib.Path) to a spectrum file")
     #
     _check_wave_lim(wave_lim)  # None or a finite (min, max) pair with min < max
     #

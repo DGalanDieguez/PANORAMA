@@ -17,7 +17,9 @@ Conventions shared by every function in this module:
       function ('name'), so that their error messages refer to that argument
       and the same argument gives the same message in every function.
     - Scalar arguments are validated with the shared helpers '_check_real',
-      '_check_integer' and '_check_bool' ('support/units/units_support.py').
+      '_check_integer' and '_check_bool', and objects of a given class (e.g.
+      an astropy Time or an astroplan Observer) with '_check_instance'
+      ('support/units/units_support.py').
       Paths and files are validated with '_check_path', '_check_input_file'
       and '_check_output_file' ('support/tex/tex_support.py'). These checks
       are never rewritten inline.
@@ -234,16 +236,15 @@ def _coord(
 
 
     # ##### PANORAMA #####
-    from ..units.units_support import _check_string
+    from ..units.units_support import _check_instance, _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
     name = _check_string(name, "name", "Error-message text")
     #
-    if not isinstance(coord_input, (str, tuple, list, dict, SkyCoord)):
-        raise TypeError(f"Coordinates '{name}' must be a string, a (RA, Dec) tuple or list, a dictionary or an astropy SkyCoord. Got {type(coord_input).__name__}.")
-    elif isinstance(coord_input, str) and not coord_input.strip():
+    coord_input = _check_instance(coord_input, name, "Coordinates", (str, tuple, list, dict, SkyCoord), "a string, a (RA, Dec) tuple or list, a dictionary or an astropy SkyCoord")
+    if isinstance(coord_input, str) and not coord_input.strip():
         raise ValueError(f"Coordinates '{name}' cannot be an empty string.")
     elif isinstance(coord_input, (tuple, list, dict)) and len(coord_input) == 0:
         raise ValueError(f"Coordinates '{name}' cannot be an empty {type(coord_input).__name__}.")
@@ -494,16 +495,11 @@ def _get_observer(
         if missing_keys:
             raise ValueError(f"Observatory dictionary 'observatory' must contain the keys 'longitude', 'latitude', 'elevation' and 'timezone'. Missing: {missing_keys}.")
         #
-        for key in ('longitude', 'latitude', 'elevation'):
-            value = obs_data[key]
-            _check_real(value, f"observatory['{key}']", f"Observatory {key}")
+        obs_data['longitude'] = _check_real(obs_data['longitude'], "observatory['longitude']", "Observatory longitude", "in deg, East positive", (-180., 180., "[]"))
         #
-        if not -180. <= obs_data['longitude'] <= 180.:
-            raise ValueError(f"Observatory longitude 'observatory['longitude']' must lie in [-180, 180] deg (East positive). Got {obs_data['longitude']}.")
-        elif not -90. <= obs_data['latitude'] <= 90.:
-            raise ValueError(f"Observatory latitude 'observatory['latitude']' must lie in [-90, 90] deg (North positive). Got {obs_data['latitude']}.")
-        elif obs_data['elevation'] < 0:
-            raise ValueError(f"Observatory elevation 'observatory['elevation']' must be non-negative (in m). Got {obs_data['elevation']}.")
+        obs_data['latitude'] = _check_real(obs_data['latitude'], "observatory['latitude']", "Observatory latitude", "in deg, North positive", (-90., 90., "[]"))
+        #
+        obs_data['elevation'] = _check_real(obs_data['elevation'], "observatory['elevation']", "Observatory elevation", "in m", "non-negative")
         #
         _check_string(obs_data['timezone'], "observatory['timezone']", "Observatory timezone", " (IANA timezone name, e.g. 'Atlantic/Canary')")
         #
@@ -645,6 +641,7 @@ def _check_epochs(
 
 
     # ##### PANORAMA #####
+    from ..package.package_style import _caller_stacklevel, _PanoramaUserWarning
     from ..units.units_support import _check_real
 
 
@@ -662,7 +659,7 @@ def _check_epochs(
     if not given:
         raise ValueError("A reference epoch must be provided as a Barycentric Julian Date 'bjd0', a Heliocentric Julian Date 'hjd0' or a Julian Date 'jd0'. Got None for all of them.")
     elif len(given) > 1:
-        warnings.warn(f"Several reference epochs were given ({', '.join(repr(g) for g in given)}); '{given[0]}' is used and the others are ignored (priority: 'bjd0', 'hjd0', 'jd0').", stacklevel=3)
+        warnings.warn(f"Several reference epochs were given ({', '.join(repr(g) for g in given)}); '{given[0]}' is used and the others are ignored (priority: 'bjd0', 'hjd0', 'jd0').", _PanoramaUserWarning, stacklevel=_caller_stacklevel())
 
 
     # ####################  OUTPUT  ####################
@@ -709,34 +706,27 @@ def _check_min_alt(
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     import astropy.units as u
-    import numbers
-    import numpy as np
 
 
-    # ####################  COMPUTATION  ####################
-    # ##########  TYPE AND UNITS  ##########
-    if isinstance(min_alt, u.Quantity):
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_real
+
+
+    # ####################  INPUTS VALIDATION  ####################
+    # ##########  VALUES  ##########
+    if isinstance(min_alt, u.Quantity):  # Angular Quantity: converted to a value in degrees
         if not min_alt.isscalar:
             raise ValueError(f"Minimum altitude 'min_alt' must be a single value. Got an array of shape {min_alt.shape}.")
         elif not min_alt.unit.is_equivalent(u.deg):
             raise ValueError(f"Minimum altitude 'min_alt' must have angular units (e.g. u.deg). Got {min_alt.unit}.")
-        min_alt = min_alt.to(u.deg)  # E.g. arcmin or rad -> deg
-    elif isinstance(min_alt, numbers.Real) and not isinstance(min_alt, bool):
-        min_alt = float(min_alt) * u.deg  # Plain numbers are read in degrees
-    else:
-        raise TypeError(f"Minimum altitude 'min_alt' must be a real number (in deg) or an astropy Quantity with angular units. Got {type(min_alt).__name__}.")
-
-
-    # ##########  VALUE  ##########
-    if not np.isfinite(min_alt.value):
-        raise ValueError(f"Minimum altitude 'min_alt' must be finite. Got {min_alt}.")
-    elif not 0. <= min_alt.value <= 90.:
-        raise ValueError(f"Minimum altitude 'min_alt' must lie in [0, 90] deg. Got {min_alt}.")
+        min_alt = min_alt.to_value(u.deg)  # E.g. arcmin or rad -> deg
+    min_alt = _check_real(min_alt, "min_alt", "Minimum altitude", "in deg", (0., 90., "[]"))  # Plain numbers are read in degrees
 
 
     # ####################  OUTPUT  ####################
-    return min_alt
+    return min_alt * u.deg
 
 
 
@@ -795,20 +785,20 @@ def _check_night(
 
 
     # ##### PANORAMA #####
-    from ..units.units_support import _check_string
+    from ..units.units_support import _check_instance, _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
+    night = _check_instance(night, name, label, (str, datetime, Time), "a string ('YYYY-MM-DD'), a datetime, an astropy Time", allow_none=True)  # Message ends with '... or None'
+    #
     for arg_name, arg_value in (("name", name), ("label", label)):
         _check_string(arg_value, arg_name, "Error-message text")
-
-
+    
+    
     # ####################  COMPUTATION  ####################
     if night is None:  # Night starting on the current UTC date
         return str(Time.now().utc.strftime("%Y-%m-%d"))
-    elif not isinstance(night, (str, datetime, Time)):
-        raise TypeError(f"{label} '{name}' must be a string ('YYYY-MM-DD'), a datetime, an astropy Time or None. Got {type(night).__name__}.")
     try:
         night_time = Time(night)  # Any format accepted by astropy (ISO string, datetime, Time)
     except Exception as e:
@@ -876,11 +866,13 @@ def _check_time(
 
 
     # ##### PANORAMA #####
-    from ..units.units_support import _check_string
+    from ..units.units_support import _check_instance, _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
+    time = _check_instance(time, name, label, (str, datetime, Time), "a string (in UTC), a datetime, an astropy Time", allow_none=True)  # Message ends with '... or None'
+    #
     for arg_name, arg_value in (("name", name), ("label", label)):
         _check_string(arg_value, arg_name, "Error-message text")
 
@@ -888,8 +880,6 @@ def _check_time(
     # ####################  COMPUTATION  ####################
     if time is None:  # Current time
         return Time.now().utc
-    elif not isinstance(time, (str, datetime, Time)):
-        raise TypeError(f"{label} '{name}' must be a string, a datetime, an astropy Time or None (in UTC). Got {type(time).__name__}.")
     try:
         time_obs = Time(time).utc  # Converted to the UTC scale
     except Exception as e:
@@ -1125,14 +1115,18 @@ def _is_event(
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     from astropy.time import Time
     import numpy as np
 
 
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_instance
+
+
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if t is not None and not isinstance(t, Time):
-        raise TypeError(f"Event time 't' must be an astropy Time or None. Got {type(t).__name__}.")
+    t = _check_instance(t, "t", "Event time", Time, "an astropy Time", allow_none=True)
 
 
     # ####################  COMPUTATION  ####################
@@ -1294,18 +1288,21 @@ def _event_within(
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     from astropy.time import Time
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_instance
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
     occurs = _is_event(t)  # Also checks the type of 't'
     #
-    if not isinstance(t_start, Time):
-        raise TypeError(f"Start of the interval 't_start' must be an astropy Time. Got {type(t_start).__name__}.")
+    t_start = _check_instance(t_start, "t_start", "Start of the interval", Time, "an astropy Time")
     #
-    if not isinstance(t_end, Time):
-        raise TypeError(f"End of the interval 't_end' must be an astropy Time. Got {type(t_end).__name__}.")
+    t_end = _check_instance(t_end, "t_end", "End of the interval", Time, "an astropy Time")
 
 
     # ####################  OUTPUT  ####################
@@ -1628,13 +1625,12 @@ def _mean_midnight(
 
 
     # ##### PANORAMA #####
-    from ..units.units_support import _check_string
+    from ..units.units_support import _check_instance, _check_string
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(observer, Observer):
-        raise TypeError(f"Observatory 'observer' must be an astroplan Observer. Got {type(observer).__name__}.")
+    observer = _check_instance(observer, "observer", "Observatory", Observer, "an astroplan Observer")
     #
     night = _check_string(night, "night", "Night date", " in the 'YYYY-MM-DD' format")
     try:
@@ -1648,7 +1644,7 @@ def _mean_midnight(
 
 
     # ####################  OUTPUT  ####################
-    return Time(night.strip(), scale="utc") + 1 * u.day - (lon_deg / 360.) * u.day  # 00:00 UTC of the next day minus longitude / (15º/h)
+    return Time(night.strip(), scale="utc") + 1 * u.day - (lon_deg / 360.) * u.day  # 00:00 UTC of the next day minus longitude / (15 deg/h)
 
 
 
@@ -1698,26 +1694,29 @@ def _solar_midnight(
           the Sun in right ascension (~0.00274, i.e. ~1 deg/day). The
           hour-angle offset is therefore used directly as a time offset. The
           residual error, caused by the variation of the solar motion in
-          right ascension along the year, is below 0.01 s.
+          right ascension along the year, is below ~0.2 s.
 
         - This helper is shared by 'night_info', 'visibility',
           'annual_visibility' and 'obs_phase_night'.
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     from astroplan import Observer
     from astropy.coordinates import get_sun, TETE
     from astropy.time import Time
     import astropy.units as u
 
 
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_instance
+
+
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(observer, Observer):
-        raise TypeError(f"Observatory 'observer' must be an astroplan Observer. Got {type(observer).__name__}.")
+    observer = _check_instance(observer, "observer", "Observatory", Observer, "an astroplan Observer")
     #
-    if not isinstance(mean_midnight, Time):
-        raise TypeError(f"Mean local midnight 'mean_midnight' must be an astropy Time. Got {type(mean_midnight).__name__}.")
+    mean_midnight = _check_instance(mean_midnight, "mean_midnight", "Mean local midnight", Time, "an astropy Time")
 
 
     # ####################  COMPUTATION  ####################
@@ -1807,15 +1806,19 @@ def _sun_horizon(
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     from astroplan import Observer
     import astropy.units as u
     import numpy as np
 
 
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_instance
+
+
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(observer, Observer):
-        raise TypeError(f"Observatory 'observer' must be an astroplan Observer. Got {type(observer).__name__}.")
+    observer = _check_instance(observer, "observer", "Observatory", Observer, "an astroplan Observer")
 
 
     # ####################  PARAMETERS  ####################
@@ -1887,21 +1890,23 @@ def _bjd_tdb(
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     from astropy.coordinates import EarthLocation, SkyCoord
     from astropy.time import Time
     import numpy as np
 
 
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_instance
+
+
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(times, Time):
-        raise TypeError(f"Observation times 'times' must be an astropy Time. Got {type(times).__name__}.")
+    times = _check_instance(times, "times", "Observation times", Time, "an astropy Time")
     #
-    if not isinstance(coords, SkyCoord):
-        raise TypeError(f"Coordinates 'coords' must be an astropy SkyCoord. Got {type(coords).__name__}.")
+    coords = _check_instance(coords, "coords", "Coordinates", SkyCoord, "an astropy SkyCoord")
     #
-    if not isinstance(location, EarthLocation):
-        raise TypeError(f"Observatory location 'location' must be an astropy EarthLocation. Got {type(location).__name__}.")
+    location = _check_instance(location, "location", "Observatory location", EarthLocation, "an astropy EarthLocation")
 
 
     # ####################  COMPUTATION  ####################
@@ -1957,8 +1962,8 @@ def _utc_from_bjd(
           light-travel time ltt depends on the unknown time at the
           observatory, this time is found by fixed-point iteration,
           JD_TDB = BJD_TDB - ltt(JD_TDB), starting from JD_TDB = BJD_TDB.
-          The light-travel time changes by less than 1 ms per minute, so two
-          iterations converge to < 1 ms.
+          The light-travel time changes by up to ~5 ms per minute
+          (v_Earth / c ~ 1e-4), so two iterations converge to < 1 ms.
     """
 
     # ####################  MODULES & PACKAGES  ####################
@@ -1971,7 +1976,7 @@ def _utc_from_bjd(
 
     # ##### PANORAMA #####
     from ..spec.spec_support import _check_array
-    from ..units.units_support import _check_real
+    from ..units.units_support import _check_instance, _check_real
 
 
     # ####################  INPUTS VALIDATION  ####################
@@ -1984,11 +1989,9 @@ def _utc_from_bjd(
     else:  # A single date
         bjd_arr = np.atleast_1d(_check_real(bjd_tdb, "bjd_tdb", "Barycentric Julian Date (TDB)", None, "positive"))
     #
-    if not isinstance(coords, SkyCoord):
-        raise TypeError(f"Coordinates 'coords' must be an astropy SkyCoord. Got {type(coords).__name__}.")
+    coords = _check_instance(coords, "coords", "Coordinates", SkyCoord, "an astropy SkyCoord")
     #
-    if not isinstance(location, EarthLocation):
-        raise TypeError(f"Observatory location 'location' must be an astropy EarthLocation. Got {type(location).__name__}.")
+    location = _check_instance(location, "location", "Observatory location", EarthLocation, "an astropy EarthLocation")
 
 
     # ####################  COMPUTATION  ####################
@@ -2080,24 +2083,22 @@ def _reference_epochs(
 
 
     # ##### PANORAMA #####
-    from ..units.units_support import _check_real
+    from ..units.units_support import _check_instance, _check_real
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
     for epoch_name, epoch in (("bjd0", bjd0), ("hjd0", hjd0), ("jd0", jd0)):
-        _check_real(epoch, epoch_name, "Reference epoch", "in d", allow_none=True)
+        _check_real(epoch, epoch_name, "Reference epoch", "in days", allow_none=True)
     #
     if epoch_scale not in ("bjd", "hjd", "jd"):
         raise ValueError(f"Time stamp of the reference epoch 'epoch_scale' must be 'bjd', 'hjd' or 'jd'. Got {epoch_scale!r}.")
     elif {'bjd' : bjd0, 'hjd' : hjd0, 'jd' : jd0}[epoch_scale] is None:
         raise ValueError(f"Reference epoch '{epoch_scale}0' selected by 'epoch_scale' must not be None.")
     #
-    if not isinstance(coords, SkyCoord):
-        raise TypeError(f"Coordinates 'coords' must be an astropy SkyCoord. Got {type(coords).__name__}.")
+    coords = _check_instance(coords, "coords", "Coordinates", SkyCoord, "an astropy SkyCoord")
     #
-    if not isinstance(location, EarthLocation):
-        raise TypeError(f"Observatory location 'location' must be an astropy EarthLocation. Got {type(location).__name__}.")
+    location = _check_instance(location, "location", "Observatory location", EarthLocation, "an astropy EarthLocation")
 
 
     # ####################  COMPUTATION  ####################
@@ -2198,13 +2199,12 @@ def _phases(
 
 
     # ##### PANORAMA #####
-    from ..units.units_support import _check_real
+    from ..units.units_support import _check_instance, _check_real
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(times, Time):  # The other types are checked by '_bjd_tdb'
-        raise TypeError(f"Observation times 'times' must be an astropy Time. Got {type(times).__name__}.")
+    times = _check_instance(times, "times", "Observation times", Time, "an astropy Time")  # The other types are checked by '_bjd_tdb'
     #
     period = _check_real(period, "period", "Period", "in days", "positive")
     #
@@ -2289,13 +2289,12 @@ def _draw_phase_range(
 
 
     # ##### PANORAMA #####
-    from ..units.units_support import _check_bool, _check_real
+    from ..units.units_support import _check_bool, _check_instance, _check_real
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(ax, Axes):
-        raise TypeError(f"Axes 'ax' must be a matplotlib Axes. Got {type(ax).__name__}.")
+    ax = _check_instance(ax, "ax", "Axes", Axes, "a matplotlib Axes")
     #
     y = _check_real(y, "y", "Vertical position of the bar")
     #
@@ -2392,6 +2391,7 @@ def _compute_obs_night(
 
 
     # ##### PANORAMA #####
+    from ..package.package_style import _caller_stacklevel, _PanoramaUserWarning
     from ..units.units_support import _check_integer
 
 
@@ -2423,7 +2423,7 @@ def _compute_obs_night(
     if dt is None:  # Unreadable DATE-OBS: no error (see Notes)
         return ["N/A", "N/A"]
     elif "T" not in date_str and " " not in date_str:  # Date without time: it already identifies the night
-        warnings.warn(f"DATE-OBS '{date_obs}' has no time component. The night is taken as '{dt.strftime('%Y-%m-%d')}' and the time as 'N/A'.", UserWarning, stacklevel=2)
+        warnings.warn(f"DATE-OBS '{date_obs}' has no time component. The night is taken as '{dt.strftime('%Y-%m-%d')}' and the time as 'N/A'.", _PanoramaUserWarning, stacklevel=_caller_stacklevel())
         return [dt.strftime("%Y-%m-%d"), "N/A"]
 
 
@@ -2484,13 +2484,17 @@ def _get_header_value(
     """
 
     # ####################  MODULES & PACKAGES  ####################
+    # ##### PYTHON #####
     from astropy.io.fits import Header
+
+
+    # ##### PANORAMA #####
+    from ..units.units_support import _check_instance
 
 
     # ####################  INPUTS VALIDATION  ####################
     # ##########  VALUES  ##########
-    if not isinstance(header, Header):
-        raise TypeError(f"FITS header 'header' must be an astropy.io.fits.Header. Got {type(header).__name__}.")
+    header = _check_instance(header, "header", "FITS header", Header, "an astropy.io.fits.Header")
     #
     if not isinstance(aliases, (list, tuple)) or not all(isinstance(key, str) for key in aliases):
         raise TypeError(f"Header keywords 'aliases' must be a list or tuple of strings. Got {aliases!r}.")
